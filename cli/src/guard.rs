@@ -57,14 +57,9 @@ fn cwd_file(prefix: &str) -> String {
 fn evaluate(
     protocol: &dyn Protocol,
     context: Context<'_>,
-    stdin: &mut dyn Read,
+    input: Result<Vec<u8>, String>,
 ) -> Result<Option<String>, String> {
-    let mut input = Vec::new();
-    stdin
-        .read_to_end(&mut input)
-        .map(drop)
-        .map_err(|err| err.to_string())?;
-    let payload: Value = from_slice(&input).map_err(|err| format!("{INVALID}：{err}"))?;
+    let payload: Value = from_slice(&input?).map_err(|err| format!("{INVALID}：{err}"))?;
     if payload.is_null() {
         return Err(INVALID.to_owned());
     }
@@ -77,15 +72,25 @@ pub(crate) fn guard(
     streams: Streams<'_>,
 ) -> ExitCode {
     let Streams { stdin, stdout } = streams;
+    let input = read(stdin);
     let output = config::load(invocation.config).and_then(|settings| {
         let wrapper = runner(&settings, invocation);
         let context = Context::new(protocol, settings.deny(), &wrapper);
         with_default(&log::dispatch(settings.level()), || {
-            evaluate(protocol, context, stdin).inspect_err(|err| warn!(error = %err, "{FAILED}"))
+            evaluate(protocol, context, input).inspect_err(|err| warn!(error = %err, "{FAILED}"))
         })
     });
     let text = output.unwrap_or_else(|err| Some(protocol.deny(&format!("{FAILED}：{err}"))));
     emit(0, &text.map_or(Ok(()), |line| writeln!(stdout, "{line}")))
+}
+
+fn read(stdin: &mut dyn Read) -> Result<Vec<u8>, String> {
+    let mut input = Vec::new();
+    stdin
+        .read_to_end(&mut input)
+        .map(drop)
+        .map_err(|err| err.to_string())?;
+    Ok(input)
 }
 
 fn runner(settings: &Settings, invocation: Invocation<'_>) -> Runner {
