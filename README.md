@@ -15,7 +15,7 @@ rm /tmp/agents-hooks
 
 - `install [目录]`：把自身原子替换安装为 `<目录>/agents-hooks`，目录默认 `~/.local/bin`；默认配置路径（见“配置”）没有文件时写入内置默认配置，已有则保留；最后自检一次，失败退出 1
 - 升级：重复上述命令，配置不受影响；0.3 及更早版本的配置在 bin 同目录的 `agents-hooks.yaml`，须手动移到默认配置路径
-- 安装后按“运行”一节注册到客户端
+- 安装后按“注册”一节注册到客户端
 
 ## 从源码构建
 
@@ -45,6 +45,112 @@ YAML 文件，各项均必填，不允许其他字段。示例见 `cli/config.ya
 | env.forced | 强制注入的环境变量，白名单中的同名变量优先 |
 | deny | 拒绝规则列表，每项含 pattern（正则，按 UTF-8 字符匹配）与 reason；按顺序取首个命中 |
 
+## 注册
+
+在各客户端的配置文件中加入 PreToolUse 钩子；文件已有其他内容时只合并 `hooks` 部分。
+
+### Claude Code
+
+`~/.claude/settings.json`：
+
+```json
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "agents-hooks guard claude",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+### Qoder CLI CN
+
+`~/.qoder-cn/settings.json`，格式同 Claude Code，协议也用 `claude`：
+
+```json
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "agents-hooks guard claude",
+            "name": "guard",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+### Codex CLI
+
+`~/.codex/config.toml` 开启钩子：
+
+```toml
+[features]
+hooks = true
+```
+
+`~/.codex/hooks.json`：
+
+```json
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "agents-hooks guard codex",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+新增或改动 `hooks.json` 后须在 TUI 中信任一次，否则钩子不运行。
+
+### Antigravity
+
+`~/.gemini/config/hooks.json`（普通文件，不用软链接），顶层键为钩子名：
+
+```json
+{
+  "guard": {
+    "PreToolUse": [
+      {
+        "matcher": "run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "agents-hooks guard antigravity",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
 ## 运行
 
 ```sh
@@ -57,15 +163,6 @@ agents-hooks install [目录]
 - run：由 guard 改写后的命令调用，一般不手动执行
 - 帮助：`agents-hooks --help`
 - 改写命令中的程序路径与 `--config` 均按调用时的写法原样转发：注册为 `agents-hooks guard <协议>` 时须 `~/.local/bin` 在客户端与会话的 PATH 中；含 `/` 的相对路径在会话 `cd` 后失效，应改用程序名或绝对路径
-
-注册方式：
-
-| 客户端 | 协议 | 注册位置 |
-|---|---|---|
-| Claude Code | `claude` | `~/.claude/settings.json` |
-| Qoder CLI CN | `claude` | `~/.qoder-cn/settings.json` |
-| Codex CLI | `codex` | `~/.codex/hooks.json`，改动后须在 TUI 中信任一次 |
-| Antigravity | `antigravity` | `~/.gemini/config/hooks.json` |
 
 ## 退出码
 
