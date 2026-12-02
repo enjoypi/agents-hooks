@@ -1,6 +1,8 @@
 use std::process::ExitCode;
 
-use crate::support::{Outcome, SHIPPED_YAML, bash, config, guard};
+use std::fs;
+
+use crate::support::{Outcome, SHIPPED_YAML, bash, binary, config, guard};
 
 #[test]
 fn bad_pattern_denies() {
@@ -10,6 +12,24 @@ fn bad_pattern_denies() {
         denied(&["--config", &path, "guard", "claude"], "regex").unwrap(),
         "regex"
     );
+}
+
+#[test]
+fn default_config_follows_xdg() {
+    let home = format!("{}/xdg-home", env!("CARGO_TARGET_TMPDIR"));
+    fs::create_dir_all(&home).unwrap();
+    let missing = format!("{home}/.config/agents-hooks/config.yaml");
+    let relative = [("HOME", home.as_str()), ("XDG_CONFIG_HOME", "rel")];
+    for (envs, needle) in [
+        (&relative[..], missing.as_str()),
+        (&[("HOME", ""), ("XDG_CONFIG_HOME", "")][..], "HOME"),
+    ] {
+        let out = binary(&["guard", "claude"], &bash("ls"), envs).unwrap();
+        let text = String::from_utf8(out.stdout).unwrap();
+        assert!(out.status.success(), "{needle}");
+        assert!(text.contains("\"permissionDecision\":\"deny\""), "{text}");
+        assert!(text.contains(needle), "{text}");
+    }
 }
 
 fn denied(args: &[&str], needle: &str) -> Outcome<bool> {
@@ -48,8 +68,4 @@ fn unreadable_config_denies() {
             "{path}"
         );
     }
-    assert!(
-        denied(&["guard", "claude"], ".yaml").unwrap(),
-        "default path"
-    );
 }

@@ -8,8 +8,9 @@
 
 - 新增字段同步：`config.rs` 的 `File`、`config.yaml`、`tests/it/config.rs` 用例、README“配置”；测试通过 `SHIPPED_YAML` 改写出变体
 - `${...}` 环境变量展开尚未实现，引入首个 secret 时在 `config::load` 实现
-- `config::load` 先 canonicalize 再读：显式 `--config` 时 guard 转发绝对路径，否则不转发，run 按同一 exe 路径解析默认配置
-- 不要 canonicalize exe：macOS 经符号链接调用时默认配置位置会变
+- 路径一律原样转发：改写命令的程序路径取 argv[0]，显式 `--config` 原样转发，未显式不转发，run 自行按 XDG 解析；不 canonicalize，否则经 PATH 注册时改写命令会变成绝对路径
+- 默认路径只在 `xdg.rs` 解析，只读 `HOME`、`XDG_CONFIG_HOME` 环境变量，不用 `env::home_dir`（getpwuid 兜底使失败分支无法测试）；XDG 目录名在加载配置前就要用，是“默认值从配置读取”的例外
+- argv[0] 须在 `try_parse_from` 前取：空 args 时 clap 先报错，取空串的分支才可测
 - 报错文本（`guard.rs`、`shell.rs` 中的中文常量）与协议字段名不进配置：配置加载失败时也要用，是“业务字符串从配置读取”的例外
 
 ## 退出码
@@ -34,10 +35,12 @@
 - 默认配置由 `include_str!` 内嵌 `config.yaml`，发布的二进制自带；已有配置一律保留
 - 先复制为 `*.tmp` 再 rename：原地覆盖正在使用的二进制，macOS 签名缓存会让新进程被杀（137），客户端视为非阻塞错误，命令绕过护栏
 - 自检直接在进程内调用 guard，不 spawn 安装后的二进制
-- 测试只能经子进程调用 `CARGO_BIN_EXE`：in-process 时 `current_exe` 是测试程序本身
+- 测试只能经子进程调用 `CARGO_BIN_EXE`：in-process 时 `current_exe` 是测试程序本身；须设 `XDG_CONFIG_HOME` 或 `HOME` 到临时目录，否则写入开发者真实配置
 - 发布二进制只由 GitHub Actions 构建：本机产物嵌有 `~/.cargo/registry` 绝对路径（含用户名），`strip` 去不掉
 
 ## 测试
+
+- 不带 `--config` 的用例只在子进程里跑并设 `HOME`、`XDG_CONFIG_HOME`：in-process 会读开发者真实 `~/.config`，且改进程环境需 unsafe；不用 `env_clear`，否则丢 `LLVM_PROFILE_FILE`、覆盖率漏计
 
 - 临时文件写 `CARGO_TARGET_TMPDIR`
 - 子进程须正常退出：被 kill 的进程不写 profraw，覆盖率漏计

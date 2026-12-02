@@ -1,4 +1,3 @@
-use std::fs;
 use std::process::ExitCode;
 
 use jiff::ZonedDateTime;
@@ -53,12 +52,12 @@ fn claude_passes_other_tools_silently() {
 
 #[test]
 fn claude_rewrites_with_cwd_file() {
-    let shipped = fs::canonicalize(SHIPPED).unwrap().display().to_string();
     let command = command_of(&shipped_guard("claude", &bash("ls")).unwrap().1).unwrap();
     let first = command.lines().next().unwrap_or_default();
-    assert!(first.starts_with("command '/"), "{first}");
     assert!(
-        first.contains(&format!("' --config '{shipped}' run 'ls' '")),
+        first.starts_with(&format!(
+            "command 'agents-hooks' --config '{SHIPPED}' run 'ls' '"
+        )),
         "{first}"
     );
     assert!(first.contains("/ce-cwd-"), "{first}");

@@ -12,13 +12,24 @@ use serde_json::{Value, from_slice};
 use tracing::dispatcher::with_default;
 use tracing::warn;
 
-use crate::args::{config_path, exe};
 use crate::config::{self, Settings};
 use crate::{emit, log};
 
 const FAILED: &str = "guard hook 失败，按拒绝处理";
 
 const INVALID: &str = "hook 输入不是合法 JSON";
+
+#[derive(Clone, Copy)]
+pub(crate) struct Invocation<'arg> {
+    config: Option<&'arg Path>,
+    program: &'arg str,
+}
+
+impl<'arg> Invocation<'arg> {
+    pub(crate) const fn new(program: &'arg str, config: Option<&'arg Path>) -> Self {
+        Self { config, program }
+    }
+}
 
 pub(crate) struct Streams<'io> {
     stdin: &'io mut dyn Read,
@@ -62,12 +73,12 @@ fn evaluate(
 
 pub(crate) fn guard(
     protocol: &dyn Protocol,
-    config: Option<&Path>,
+    invocation: Invocation<'_>,
     streams: Streams<'_>,
 ) -> ExitCode {
     let Streams { stdin, stdout } = streams;
-    let output = config::load(&config_path(config)).and_then(|settings| {
-        let wrapper = runner(&settings, config);
+    let output = config::load(invocation.config).and_then(|settings| {
+        let wrapper = runner(&settings, invocation);
         let context = Context::new(protocol, settings.deny(), &wrapper);
         with_default(&log::dispatch(settings.level()), || {
             evaluate(protocol, context, stdin).inspect_err(|err| warn!(error = %err, "{FAILED}"))
@@ -77,10 +88,10 @@ pub(crate) fn guard(
     emit(0, &text.map_or(Ok(()), |line| writeln!(stdout, "{line}")))
 }
 
-fn runner(settings: &Settings, explicit: Option<&Path>) -> Runner {
-    let forwarded = explicit.map(|_| settings.path().display().to_string());
+fn runner(settings: &Settings, invocation: Invocation<'_>) -> Runner {
+    let forwarded = invocation.config.map(|path| path.display().to_string());
     Runner::new(
-        &exe().display().to_string(),
+        invocation.program,
         forwarded.as_deref(),
         cwd_file(settings.cwd_file_prefix()),
     )

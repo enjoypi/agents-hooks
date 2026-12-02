@@ -32,8 +32,8 @@ fn launch(settings: &Settings, command: &str, cwd_file: Option<&str>) -> (u8, St
     (code, format!("{}: {err}", shell.program()))
 }
 
-pub(crate) fn run(path: &Path, command: &str, cwd_file: Option<&str>) -> ExitCode {
-    let (code, message) = config::load(path).map_or_else(
+pub(crate) fn run(config: Option<&Path>, command: &str, cwd_file: Option<&str>) -> ExitCode {
+    let (code, message) = config::load(config).map_or_else(
         |err| (UNAVAILABLE, err),
         |settings| launch(&settings, command, cwd_file),
     );

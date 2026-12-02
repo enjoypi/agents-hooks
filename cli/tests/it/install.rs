@@ -19,8 +19,10 @@ fn fresh(name: &str) -> Outcome<String> {
     Ok(dir)
 }
 
-fn install(dir: &str) -> Outcome<Finished> {
-    let out = binary(&["install", dir], "", &[])?;
+fn install(args: &[&str], envs: &[(&str, &str)]) -> Outcome<Finished> {
+    let mut full = vec!["install"];
+    full.extend_from_slice(args);
+    let out = binary(&full, "", envs)?;
     let text = format!(
         "{}{}",
         String::from_utf8(out.stdout)?,
@@ -32,13 +34,20 @@ fn install(dir: &str) -> Outcome<Finished> {
 #[test]
 fn installs_binary_and_keeps_existing_config() {
     let (success, failed): (i32, i32) = (0, 1);
-    let dir = fresh("ok").unwrap();
-    let (code, text) = install(&dir).unwrap();
+    let root = fresh("ok").unwrap();
+    let dir = format!("{root}/bin");
+    let xdg = format!("{root}/xdg");
+    let envs = [("XDG_CONFIG_HOME", xdg.as_str())];
+    let (code, text) = install(&[&dir], &envs).unwrap();
     assert_eq!(code, Some(success), "{text}");
+    let config = format!("{xdg}/agents-hooks/config.yaml");
     assert!(
-        text.contains(&format!(
-            "{dir}/agents-hooks guard <claude|codex|antigravity>"
-        )),
+        text.contains(&format!("已安装：{dir}/agents-hooks")),
+        "{text}"
+    );
+    assert!(text.contains(&format!("配置：{config}")), "{text}");
+    assert!(
+        text.contains("注册命令：agents-hooks guard <claude|codex|antigravity>"),
         "{text}"
     );
     let mode = fs::metadata(format!("{dir}/agents-hooks"))
@@ -46,66 +55,121 @@ fn installs_binary_and_keeps_existing_config() {
         .permissions()
         .mode();
     assert_eq!(mode & 0o111, 0o111, "executable");
-    let config = format!("{dir}/agents-hooks.yaml");
     assert_eq!(
         fs::read_to_string(&config).unwrap(),
         SHIPPED_YAML,
         "default config"
     );
-    let guarded = spawn(
-        Command::new(format!("{dir}/agents-hooks")).args(["guard", "codex"]),
-        &bash("ls"),
-    )
-    .unwrap();
-    let command = json(&String::from_utf8(guarded.stdout).unwrap())
-        .unwrap()
-        .pointer("/hookSpecificOutput/updatedInput/command")
-        .and_then(|item| item.as_str().map(str::to_owned))
-        .unwrap_or_default();
     assert_eq!(
-        command,
-        format!("command '{dir}/agents-hooks' run 'ls'"),
-        "default config not forwarded"
+        rewritten(&dir, &xdg).unwrap(),
+        "command 'agents-hooks' run 'ls'",
+        "relative program"
     );
     let quiet = SHIPPED_YAML.replace("log_level: warn", "log_level: off");
     fs::write(&config, &quiet).unwrap();
-    assert_eq!(install(&dir).unwrap().0, Some(success), "reinstall");
+    assert_eq!(
+        install(&[&dir], &envs).unwrap().0,
+        Some(success),
+        "reinstall"
+    );
     assert_eq!(fs::read_to_string(&config).unwrap(), quiet, "config kept");
     fs::write(&config, "oops").unwrap();
-    let broken = install(&dir).unwrap();
+    let broken = install(&[&dir], &envs).unwrap();
     assert_eq!(broken.0, Some(failed), "broken config fails self check");
-    assert!(broken.1.contains("agents-hooks.yaml"), "{}", broken.1);
+    assert!(broken.1.contains("config.yaml"), "{}", broken.1);
+}
+
+#[test]
+fn installs_to_xdg_by_default() {
+    let zero: i32 = 0;
+    let home = fresh("home").unwrap();
+    let envs = [("HOME", home.as_str()), ("XDG_CONFIG_HOME", "")];
+    let (code, text) = install(&[], &envs).unwrap();
+    assert_eq!(code, Some(zero), "{text}");
+    assert!(
+        fs::metadata(format!("{home}/.local/bin/agents-hooks")).is_ok(),
+        "bin"
+    );
+    assert!(
+        fs::metadata(format!("{home}/.config/agents-hooks/config.yaml")).is_ok(),
+        "config"
+    );
 }
 
 #[test]
 fn reports_each_failure() {
     let one: i32 = 1;
     let failed = Some(one);
-    let file = fresh("file").unwrap();
+    let root = fresh("fail").unwrap();
+    fs::create_dir_all(&root).unwrap();
+    let xdg = format!("{root}/xdg");
+    let envs = [("XDG_CONFIG_HOME", xdg.as_str())];
+    let file = format!("{root}/file");
     fs::write(&file, "x").unwrap();
+    let under = format!("{file}/sub");
     assert_eq!(
-        install(&format!("{file}/sub")).unwrap().0,
+        install(&[&under], &envs).unwrap().0,
         failed,
         "dir under a file"
     );
 
-    let locked = fresh("locked").unwrap();
+    let locked = format!("{root}/locked");
     fs::create_dir_all(&locked).unwrap();
     fs::set_permissions(&locked, fs::Permissions::from_mode(0o555)).unwrap();
-    let copy = install(&locked).unwrap();
+    let copy = install(&[&locked], &envs).unwrap();
     fs::set_permissions(&locked, fs::Permissions::from_mode(0o755)).unwrap();
     assert_eq!(copy.0, failed, "read-only dir: {}", copy.1);
 
-    let busy = fresh("busy").unwrap();
+    let busy = format!("{root}/busy");
     fs::create_dir_all(format!("{busy}/agents-hooks/x")).unwrap();
-    assert_eq!(install(&busy).unwrap().0, failed, "target is a directory");
+    assert_eq!(
+        install(&[&busy], &envs).unwrap().0,
+        failed,
+        "target is a directory"
+    );
 
-    let dangling = fresh("dangling").unwrap();
-    fs::create_dir_all(&dangling).unwrap();
+    let bin = format!("{root}/bin");
+    let homeless = [("HOME", ""), ("XDG_CONFIG_HOME", "")];
+    assert_eq!(install(&[], &homeless).unwrap().0, failed, "no bin dir");
+    assert_eq!(
+        install(&[&bin], &homeless).unwrap().0,
+        failed,
+        "no config dir"
+    );
+    let blocked = [("XDG_CONFIG_HOME", file.as_str())];
+    assert_eq!(
+        install(&[&bin], &blocked).unwrap().0,
+        failed,
+        "config dir blocked"
+    );
+
+    let dangling = format!("{root}/dangling");
+    fs::create_dir_all(format!("{dangling}/agents-hooks")).unwrap();
     symlink(
         "/nonexistent/dir/x.yaml",
-        format!("{dangling}/agents-hooks.yaml"),
+        format!("{dangling}/agents-hooks/config.yaml"),
     )
     .unwrap();
-    assert_eq!(install(&dangling).unwrap().0, failed, "config not writable");
+    let unwritable = [("XDG_CONFIG_HOME", dangling.as_str())];
+    assert_eq!(
+        install(&[&bin], &unwritable).unwrap().0,
+        failed,
+        "config not writable"
+    );
+}
+
+fn rewritten(dir: &str, xdg: &str) -> Outcome<String> {
+    let out = spawn(
+        Command::new("agents-hooks")
+            .args(["guard", "codex"])
+            .env("PATH", dir)
+            .env("XDG_CONFIG_HOME", xdg),
+        &bash("ls"),
+    )?;
+    let value = json(&String::from_utf8(out.stdout)?)?;
+    let command = value
+        .pointer("/hookSpecificOutput/updatedInput/command")
+        .and_then(|item| item.as_str())
+        .ok_or("no command")?;
+    Ok(command.to_owned())
 }

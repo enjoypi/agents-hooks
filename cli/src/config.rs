@@ -1,12 +1,14 @@
 use alloc::collections::BTreeMap;
 use core::fmt::Display;
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use hook::deny::Rule;
 use serde::Deserialize;
 use serde_saphyr::from_str;
 use tracing_subscriber::filter::LevelFilter;
+
+use crate::xdg::config_path;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -39,7 +41,6 @@ struct File {
 pub(crate) struct Settings {
     file: File,
     level: LevelFilter,
-    path: PathBuf,
 }
 
 impl Settings {
@@ -57,10 +58,6 @@ impl Settings {
 
     pub(crate) const fn level(&self) -> LevelFilter {
         self.level
-    }
-
-    pub(crate) fn path(&self) -> &Path {
-        &self.path
     }
 
     pub(crate) const fn run_error_code(&self) -> u8 {
@@ -93,17 +90,13 @@ fn describe(path: &Path, err: &dyn Display) -> String {
     format!("{}: {err}", path.display())
 }
 
-pub(crate) fn load(path: &Path) -> Result<Settings, String> {
-    let full = fs::canonicalize(path).map_err(|err| describe(path, &err))?;
-    let text = fs::read_to_string(&full).map_err(|err| describe(path, &err))?;
-    let file: File = from_str(&text).map_err(|err| describe(path, &err))?;
+pub(crate) fn load(explicit: Option<&Path>) -> Result<Settings, String> {
+    let path = config_path(explicit)?;
+    let text = fs::read_to_string(&path).map_err(|err| describe(&path, &err))?;
+    let file: File = from_str(&text).map_err(|err| describe(&path, &err))?;
     let level = file
         .log_level
         .parse::<LevelFilter>()
         .map_err(|err| format!("{}: log_level: {err}", path.display()))?;
-    Ok(Settings {
-        file,
-        level,
-        path: full,
-    })
+    Ok(Settings { file, level })
 }

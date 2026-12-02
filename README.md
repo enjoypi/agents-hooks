@@ -9,12 +9,12 @@ AI 编程客户端的 PreToolUse 钩子：拦截危险命令，并把 shell 命�
 ```sh
 curl -fsSL -o /tmp/agents-hooks "https://github.com/enjoypi/agents-hooks/releases/latest/download/agents-hooks-$(uname -s)-$(uname -m)"
 chmod +x /tmp/agents-hooks
-/tmp/agents-hooks install ~/.agents/hooks
+/tmp/agents-hooks install
 rm /tmp/agents-hooks
 ```
 
-- `install <目录>`：把自身原子替换安装为 `<目录>/agents-hooks`；同目录没有 `agents-hooks.yaml` 时写入内置默认配置，已有则保留；最后自检一次，失败退出 1
-- 升级：重复上述命令，配置不受影响
+- `install [目录]`：把自身原子替换安装为 `<目录>/agents-hooks`，目录默认 `~/.local/bin`；默认配置路径（见“配置”）没有文件时写入内置默认配置，已有则保留；最后自检一次，失败退出 1
+- 升级：重复上述命令，配置不受影响；0.3 及更早版本的配置在 bin 同目录的 `agents-hooks.yaml`，须手动移到默认配置路径
 - 安装后按“运行”一节注册到客户端
 
 ## 从源码构建
@@ -25,7 +25,7 @@ rm /tmp/agents-hooks
 cargo +stable build --release --locked
 ```
 
-产物：`target/release/agents-hooks`，可用 `target/release/agents-hooks install <目录>` 安装。
+产物：`target/release/agents-hooks`，可用 `target/release/agents-hooks install` 安装。
 
 ## 发布
 
@@ -33,7 +33,7 @@ cargo +stable build --release --locked
 
 ## 配置
 
-YAML 文件，各项均必填，不允许其他字段。示例见 `cli/config.yaml`。未传 `--config` 时读取可执行文件同目录、同名的 `.yaml`（如 `agents-hooks.yaml`），guard 改写的命令也不带 `--config`；传了则改写命令转发其绝对路径。经符号链接调用时，macOS 在链接所在目录找默认配置，Linux 在真实文件所在目录找。
+YAML 文件，各项均必填，不允许其他字段。示例见 `cli/config.yaml`。未传 `--config` 时读取 `$XDG_CONFIG_HOME/agents-hooks/config.yaml`；`XDG_CONFIG_HOME` 未设置或非绝对路径时用 `~/.config`。guard 改写的命令只在显式传入时原样转发 `--config`。
 
 | 项 | 说明 |
 |---|---|
@@ -50,12 +50,13 @@ YAML 文件，各项均必填，不允许其他字段。示例见 `cli/config.ya
 ```sh
 agents-hooks [--config <路径>] guard <claude|codex|antigravity>
 agents-hooks [--config <路径>] run <命令> [cwd 文件]
-agents-hooks install <目录>
+agents-hooks install [目录]
 ```
 
 - guard：从 stdin 读取钩子输入，向 stdout 写出决定
 - run：由 guard 改写后的命令调用，一般不手动执行
 - 帮助：`agents-hooks --help`
+- 改写命令中的程序路径与 `--config` 均按调用时的写法原样转发：注册为 `agents-hooks guard <协议>` 时须 `~/.local/bin` 在客户端与会话的 PATH 中；含 `/` 的相对路径在会话 `cd` 后失效，应改用程序名或绝对路径
 
 注册方式：
 
@@ -73,8 +74,8 @@ agents-hooks install <目录>
 | guard 完成（含配置错误、输入非法，均输出拒绝） | 0 | 决定写 stdout |
 | 命令行参数错误 | 2 | 错误写 stderr |
 | guard 输出写出失败 | 1 | — |
-| run 配置错误 | 1 | stderr 输出 `路径: 原因` |
+| run 配置错误（含未设置 HOME） | 1 | 原因写 stderr |
 | run 命令为空、shell 无法启动 | `run_error_code` | 原因写 stderr |
 | run 成功启动 shell | 命令自身的退出码 | — |
-| install 成功 | 0 | 安装位置与注册命令写 stdout |
-| install 失败（目录不可写、目标被占用、自检未通过） | 1 | stderr 输出 `路径: 原因` |
+| install 成功 | 0 | 安装位置、配置路径与注册命令写 stdout |
+| install 失败（目录不可写、目标被占用、未设置 HOME、自检未通过） | 1 | stderr 输出原因 |

@@ -1,5 +1,4 @@
-use std::env;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use clap::{Parser, Subcommand, ValueEnum};
 use hook::client::{Protocol, antigravity, claude, codex};
@@ -10,7 +9,7 @@ pub(crate) enum Action {
         protocol: Name,
     },
     Install {
-        dir: PathBuf,
+        dir: Option<PathBuf>,
     },
     Run {
         #[arg(allow_hyphen_values = true)]
@@ -48,16 +47,4 @@ impl Name {
             Self::Codex => codex(),
         }
     }
-}
-
-pub(crate) fn config_path(explicit: Option<&Path>) -> PathBuf {
-    explicit.map_or_else(|| exe().with_extension("yaml"), Path::to_path_buf)
-}
-
-#[expect(
-    clippy::expect_used,
-    reason = "the running executable always has a path"
-)]
-pub(crate) fn exe() -> PathBuf {
-    env::current_exe().expect("current executable path")
 }

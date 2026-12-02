@@ -1,3 +1,4 @@
+use std::env;
 use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
@@ -5,9 +6,9 @@ use std::process::ExitCode;
 
 use hook::client::claude;
 
-use crate::args::exe;
 use crate::emit;
-use crate::guard::{self, Streams};
+use crate::guard::{self, Invocation, Streams};
+use crate::xdg::{NAME, bin_dir, config_dir, config_file};
 
 const ALLOWED: &str = r#""permissionDecision":"allow""#;
 
@@ -17,37 +18,40 @@ const FAILURE: u8 = 1;
 
 const PROBE: &str = r#"{"tool_name":"Bash","tool_input":{"command":"true"}}"#;
 
+struct Placed {
+    config: PathBuf,
+    target: PathBuf,
+}
+
 fn describe(path: &Path, err: &io::Error) -> String {
     format!("{}: {err}", path.display())
 }
 
 #[expect(
     clippy::expect_used,
-    reason = "an executable path always ends with a file name"
+    reason = "the running executable always has a path"
 )]
-fn file_name(path: &Path) -> &Path {
-    Path::new(path.file_name().expect("executable file name"))
+fn exe() -> PathBuf {
+    env::current_exe().expect("current executable path")
 }
 
-fn healthy(config: &Path) -> bool {
+fn healthy() -> bool {
     let mut input = PROBE.as_bytes();
     let mut output = Vec::new();
-    let code = guard::guard(
-        claude(),
-        Some(config),
-        Streams::new(&mut input, &mut output),
-    );
+    let streams = Streams::new(&mut input, &mut output);
+    let code = guard::guard(claude(), Invocation::new(NAME, None), streams);
     let allowed = String::from_utf8_lossy(&output).contains(ALLOWED);
     (code, allowed) == (ExitCode::SUCCESS, true)
 }
 
-pub(crate) fn install(dir: &Path, stdout: &mut dyn Write) -> ExitCode {
+pub(crate) fn install(dir: Option<&Path>, stdout: &mut dyn Write) -> ExitCode {
     match place(dir) {
-        Ok(target) => {
-            let shown = target.display();
+        Ok(placed) => {
             let written = writeln!(
                 stdout,
-                "已安装：{shown}\n注册命令：{shown} guard <claude|codex|antigravity>"
+                "已安装：{}\n配置：{}\n注册命令：{NAME} guard <claude|codex|antigravity>",
+                placed.target.display(),
+                placed.config.display()
             );
             emit(0, &written)
         }
@@ -55,21 +59,26 @@ pub(crate) fn install(dir: &Path, stdout: &mut dyn Write) -> ExitCode {
     }
 }
 
-fn place(dir: &Path) -> Result<PathBuf, String> {
-    fs::create_dir_all(dir).map_err(|err| describe(dir, &err))?;
-    let source = exe();
-    let target = dir.join(file_name(&source));
+fn place(chosen: Option<&Path>) -> Result<Placed, String> {
+    let dir = match chosen {
+        Some(path) => path.to_path_buf(),
+        None => bin_dir()?,
+    };
+    let settings = config_dir()?;
+    fs::create_dir_all(&dir).map_err(|err| describe(&dir, &err))?;
+    let target = dir.join(NAME);
     let staging = target.with_extension("tmp");
-    fs::copy(&source, &staging)
+    fs::copy(exe(), &staging)
         .map(drop)
         .map_err(|err| describe(&staging, &err))?;
     fs::rename(&staging, &target).map_err(|err| describe(&target, &err))?;
-    let config = target.with_extension("yaml");
+    fs::create_dir_all(&settings).map_err(|err| describe(&settings, &err))?;
+    let config = config_file(&settings);
     if !config.exists() {
         fs::write(&config, DEFAULT_CONFIG).map_err(|err| describe(&config, &err))?;
     }
-    if !healthy(&config) {
+    if !healthy() {
         return Err(format!("{}: 自检未通过", config.display()));
     }
-    Ok(target)
+    Ok(Placed { config, target })
 }
