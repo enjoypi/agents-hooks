@@ -2,18 +2,34 @@
 
 AI 编程客户端的 PreToolUse 钩子：拦截危险命令，并把 shell 命令改写为在干净 bash 中执行。需求见 [docs/requirements.md](docs/requirements.md)。
 
-## 前置条件
+## 安装
 
-- macOS 或 Linux，PATH 中有 bash
-- rustup 与 stable 工具链：`rustup toolchain install stable`
+只需 curl，支持 macOS（arm64、x86_64）与 Linux（x86_64、aarch64）：
 
-## 构建
+```sh
+curl -fsSL -o /tmp/agents-hooks "https://github.com/enjoypi/agents-hooks/releases/latest/download/agents-hooks-$(uname -s)-$(uname -m)"
+chmod +x /tmp/agents-hooks
+/tmp/agents-hooks install ~/.agents/hooks
+rm /tmp/agents-hooks
+```
+
+- `install <目录>`：把自身原子替换安装为 `<目录>/agents-hooks`；同目录没有 `agents-hooks.yaml` 时写入内置默认配置，已有则保留；最后自检一次，失败退出 1
+- 升级：重复上述命令，配置不受影响
+- 安装后按“运行”一节注册到客户端
+
+## 从源码构建
+
+需要 rustup 与 stable 工具链（`rustup toolchain install stable`）：
 
 ```sh
 cargo +stable build --release --locked
 ```
 
-产物：`target/release/agents-hooks`。
+产物：`target/release/agents-hooks`，可用 `target/release/agents-hooks install <目录>` 安装。
+
+## 发布
+
+推送与 workspace 版本一致的 tag（如 `v0.3.0`）即由 GitHub Actions 构建 4 个平台的二进制并创建 Release。
 
 ## 配置
 
@@ -34,6 +50,7 @@ YAML 文件，各项均必填，不允许其他字段。示例见 `cli/config.ya
 ```sh
 agents-hooks [--config <路径>] guard <claude|codex|antigravity>
 agents-hooks [--config <路径>] run <命令> [cwd 文件]
+agents-hooks install <目录>
 ```
 
 - guard：从 stdin 读取钩子输入，向 stdout 写出决定
@@ -59,3 +76,5 @@ agents-hooks [--config <路径>] run <命令> [cwd 文件]
 | run 配置错误 | 1 | stderr 输出 `路径: 原因` |
 | run 命令为空、shell 无法启动 | `run_error_code` | 原因写 stderr |
 | run 成功启动 shell | 命令自身的退出码 | — |
+| install 成功 | 0 | 安装位置与注册命令写 stdout |
+| install 失败（目录不可写、目标被占用、自检未通过） | 1 | stderr 输出 `路径: 原因` |

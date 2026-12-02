@@ -28,6 +28,14 @@
 - 不初始化日志：exec 后它的 stderr 即命令的 stderr
 - exec 成功后进程被替换、不写 profraw；exec 失败路径只在子进程里测：std 的 exec 会临时替换进程 `environ`，in-process 调用会让并行测试的 spawn 偶发 EFAULT（Bad address）
 
+## install
+
+- 默认配置由 `include_str!` 内嵌 `config.yaml`，发布的二进制自带；已有配置一律保留
+- 先复制为 `*.tmp` 再 rename：原地覆盖正在使用的二进制，macOS 签名缓存会让新进程被杀（137），客户端视为非阻塞错误，命令绕过护栏
+- 自检直接在进程内调用 guard，不 spawn 安装后的二进制
+- 测试只能经子进程调用 `CARGO_BIN_EXE`：in-process 时 `current_exe` 是测试程序本身
+- 发布二进制只由 GitHub Actions 构建：本机产物嵌有 `~/.cargo/registry` 绝对路径（含用户名），`strip` 去不掉
+
 ## 测试
 
 - 临时文件写 `CARGO_TARGET_TMPDIR`

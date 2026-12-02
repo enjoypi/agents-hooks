@@ -26,6 +26,10 @@ pub(crate) struct Streams<'io> {
 }
 
 impl<'io> Streams<'io> {
+    pub(crate) fn into_stdout(self) -> &'io mut dyn Write {
+        self.stdout
+    }
+
     pub(crate) fn new(stdin: &'io mut dyn Read, stdout: &'io mut dyn Write) -> Self {
         Self { stdin, stdout }
     }

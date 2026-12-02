@@ -40,9 +40,9 @@
 
 ## 日常命令
 
-- 开发环境：README“前置条件”之外，另需 cargo-llvm-cov（`cargo install cargo-llvm-cov`）与 Bun；nightly 由 rust-toolchain.toml 自动安装；lints.ts 也用 stable
+- 开发环境：README“从源码构建”所需之外，另需 cargo-llvm-cov（`cargo install cargo-llvm-cov`）与 Bun；nightly 由 rust-toolchain.toml 自动安装；lints.ts 也用 stable
 - 检查只跑 `bun scripts/check.ts`，不单独 build、test、clippy、tsc；提交前须全绿
-- release 只用 stable：构建前先跑 `cargo +stable test --release --locked`，构建命令见 README“构建”
+- release 只用 stable：构建前先跑 `cargo +stable test --release --locked`，构建命令见 README“从源码构建”
 
 ## 测试与覆盖率
 

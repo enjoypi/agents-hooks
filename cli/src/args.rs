@@ -9,6 +9,9 @@ pub(crate) enum Action {
     Guard {
         protocol: Name,
     },
+    Install {
+        dir: PathBuf,
+    },
     Run {
         #[arg(allow_hyphen_values = true)]
         command: String,

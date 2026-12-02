@@ -3,6 +3,7 @@ extern crate alloc;
 mod args;
 mod config;
 mod guard;
+mod install;
 mod log;
 mod shell;
 
@@ -28,6 +29,7 @@ fn execute(args: Args, streams: Streams<'_>) -> ExitCode {
     let (config, action) = args.into_parts();
     match action {
         Action::Guard { protocol } => guard::guard(protocol.client(), &config, streams),
+        Action::Install { dir } => install::install(&dir, streams.into_stdout()),
         Action::Run { command, cwd_file } => shell::run(&config, &command, cwd_file.as_deref()),
     }
 }
