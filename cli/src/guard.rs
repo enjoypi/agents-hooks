@@ -12,7 +12,7 @@ use serde_json::{Value, from_slice};
 use tracing::dispatcher::with_default;
 use tracing::warn;
 
-use crate::args::exe;
+use crate::args::{config_path, exe};
 use crate::config::{self, Settings};
 use crate::{emit, log};
 
@@ -45,7 +45,7 @@ fn cwd_file(prefix: &str) -> String {
 
 fn evaluate(
     protocol: &dyn Protocol,
-    settings: &Settings,
+    context: Context<'_>,
     stdin: &mut dyn Read,
 ) -> Result<Option<String>, String> {
     let mut input = Vec::new();
@@ -57,22 +57,31 @@ fn evaluate(
     if payload.is_null() {
         return Err(INVALID.to_owned());
     }
-    let runner = Runner::new(
-        &exe().display().to_string(),
-        &settings.path().display().to_string(),
-        cwd_file(settings.cwd_file_prefix()),
-    );
-    let context = Context::new(protocol, settings.deny(), &runner);
     decide(protocol.parse(payload), context).map_err(|err| err.to_string())
 }
 
-pub(crate) fn guard(protocol: &dyn Protocol, path: &Path, streams: Streams<'_>) -> ExitCode {
+pub(crate) fn guard(
+    protocol: &dyn Protocol,
+    config: Option<&Path>,
+    streams: Streams<'_>,
+) -> ExitCode {
     let Streams { stdin, stdout } = streams;
-    let output = config::load(path).and_then(|settings| {
+    let output = config::load(&config_path(config)).and_then(|settings| {
+        let wrapper = runner(&settings, config);
+        let context = Context::new(protocol, settings.deny(), &wrapper);
         with_default(&log::dispatch(settings.level()), || {
-            evaluate(protocol, &settings, stdin).inspect_err(|err| warn!(error = %err, "{FAILED}"))
+            evaluate(protocol, context, stdin).inspect_err(|err| warn!(error = %err, "{FAILED}"))
         })
     });
     let text = output.unwrap_or_else(|err| Some(protocol.deny(&format!("{FAILED}：{err}"))));
     emit(0, &text.map_or(Ok(()), |line| writeln!(stdout, "{line}")))
+}
+
+fn runner(settings: &Settings, explicit: Option<&Path>) -> Runner {
+    let forwarded = explicit.map(|_| settings.path().display().to_string());
+    Runner::new(
+        &exe().display().to_string(),
+        forwarded.as_deref(),
+        cwd_file(settings.cwd_file_prefix()),
+    )
 }

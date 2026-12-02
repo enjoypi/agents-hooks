@@ -8,10 +8,11 @@ pub struct Runner {
 
 impl Runner {
     #[must_use = "pure function"]
-    pub fn new(exe: &str, config: &str, cwd_file: String) -> Self {
+    pub fn new(exe: &str, config: Option<&str>, cwd_file: String) -> Self {
+        let option = config.map_or_else(String::new, |path| format!(" --config {}", quote(path)));
         Self {
             cwd_file,
-            prefix: format!("command {} --config {} run", quote(exe), quote(config)),
+            prefix: format!("command {}{option} run", quote(exe)),
         }
     }
 

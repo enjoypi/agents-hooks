@@ -33,7 +33,7 @@ cargo +stable build --release --locked
 
 ## 配置
 
-YAML 文件，各项均必填，不允许其他字段。示例见 `cli/config.yaml`。未传 `--config` 时读取与可执行文件同名的 `.yaml`（如 `agents-hooks.yaml`）。
+YAML 文件，各项均必填，不允许其他字段。示例见 `cli/config.yaml`。未传 `--config` 时读取可执行文件同目录、同名的 `.yaml`（如 `agents-hooks.yaml`），guard 改写的命令也不带 `--config`；传了则改写命令转发其绝对路径。经符号链接调用时，macOS 在链接所在目录找默认配置，Linux 在真实文件所在目录找。
 
 | 项 | 说明 |
 |---|---|

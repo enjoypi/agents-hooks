@@ -13,7 +13,7 @@ use std::process::ExitCode;
 
 use clap::{Error, Parser as _};
 
-use crate::args::{Action, Args};
+use crate::args::{Action, Args, config_path};
 use crate::guard::Streams;
 
 #[expect(clippy::expect_used, reason = "clap exit codes are 0 or 2")]
@@ -28,9 +28,13 @@ pub(crate) fn emit(code: u8, written: &io::Result<()>) -> ExitCode {
 fn execute(args: Args, streams: Streams<'_>) -> ExitCode {
     let (config, action) = args.into_parts();
     match action {
-        Action::Guard { protocol } => guard::guard(protocol.client(), &config, streams),
+        Action::Guard { protocol } => guard::guard(protocol.client(), config.as_deref(), streams),
         Action::Install { dir } => install::install(&dir, streams.into_stdout()),
-        Action::Run { command, cwd_file } => shell::run(&config, &command, cwd_file.as_deref()),
+        Action::Run { command, cwd_file } => shell::run(
+            &config_path(config.as_deref()),
+            &command,
+            cwd_file.as_deref(),
+        ),
     }
 }
 

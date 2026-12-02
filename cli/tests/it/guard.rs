@@ -64,12 +64,6 @@ fn claude_rewrites_with_cwd_file() {
     assert!(first.contains("/ce-cwd-"), "{first}");
 }
 
-#[test]
-fn codex_rewrites_without_cwd_file() {
-    let command = command_of(&shipped_guard("codex", &bash("ls")).unwrap().1).unwrap();
-    assert!(command.ends_with(" run 'ls'"), "{command}");
-}
-
 fn command_of(out: &str) -> Outcome<String> {
     let value = json(out)?;
     let text = value

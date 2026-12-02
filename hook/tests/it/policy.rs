@@ -36,6 +36,23 @@ fn codex_rewrites_without_cwd_file() {
 }
 
 #[test]
+fn default_config_is_not_forwarded() {
+    let wrapper = Runner::new("/r/agents-hooks", None, "/t/x y".to_owned());
+    let protocol = codex();
+    let out = decide(
+        protocol.parse(bash("ls")),
+        Context::new(protocol, &[], &wrapper),
+    )
+    .unwrap()
+    .unwrap_or_default();
+    assert_eq!(
+        updated(Some(&parsed(&out).unwrap())).unwrap(),
+        "command '/r/agents-hooks' run 'ls'",
+        "no config"
+    );
+}
+
+#[test]
 fn empty_command_passes() {
     assert_eq!(run(claude(), bash(""), &["("]).unwrap(), None, "claude");
     assert_eq!(
@@ -121,7 +138,11 @@ fn run(protocol: &dyn Protocol, payload: Value, patterns: &[&str]) -> Outcome<Op
 }
 
 fn runner() -> Runner {
-    Runner::new("/r/agents-hooks", "/c/config.yaml", "/t/x y".to_owned())
+    Runner::new(
+        "/r/agents-hooks",
+        Some("/c/config.yaml"),
+        "/t/x y".to_owned(),
+    )
 }
 
 #[test]

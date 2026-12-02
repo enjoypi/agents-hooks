@@ -1,7 +1,8 @@
 use std::fs;
 use std::os::unix::fs::{PermissionsExt as _, symlink};
+use std::process::Command;
 
-use crate::support::{Outcome, SHIPPED_YAML, binary};
+use crate::support::{Outcome, SHIPPED_YAML, bash, binary, json, spawn};
 
 type Finished = (Option<i32>, String);
 
@@ -50,6 +51,21 @@ fn installs_binary_and_keeps_existing_config() {
         fs::read_to_string(&config).unwrap(),
         SHIPPED_YAML,
         "default config"
+    );
+    let guarded = spawn(
+        Command::new(format!("{dir}/agents-hooks")).args(["guard", "codex"]),
+        &bash("ls"),
+    )
+    .unwrap();
+    let command = json(&String::from_utf8(guarded.stdout).unwrap())
+        .unwrap()
+        .pointer("/hookSpecificOutput/updatedInput/command")
+        .and_then(|item| item.as_str().map(str::to_owned))
+        .unwrap_or_default();
+    assert_eq!(
+        command,
+        format!("command '{dir}/agents-hooks' run 'ls'"),
+        "default config not forwarded"
     );
     let quiet = SHIPPED_YAML.replace("log_level: warn", "log_level: off");
     fs::write(&config, &quiet).unwrap();

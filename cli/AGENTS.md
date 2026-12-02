@@ -8,7 +8,8 @@
 
 - 新增字段同步：`config.rs` 的 `File`、`config.yaml`、`tests/it/config.rs` 用例、README“配置”；测试通过 `SHIPPED_YAML` 改写出变体
 - `${...}` 环境变量展开尚未实现，引入首个 secret 时在 `config::load` 实现
-- `config::load` 先 canonicalize 再读：guard 转发给 run 的是绝对路径
+- `config::load` 先 canonicalize 再读：显式 `--config` 时 guard 转发绝对路径，否则不转发，run 按同一 exe 路径解析默认配置
+- 不要 canonicalize exe：macOS 经符号链接调用时默认配置位置会变
 - 报错文本（`guard.rs`、`shell.rs` 中的中文常量）与协议字段名不进配置：配置加载失败时也要用，是“业务字符串从配置读取”的例外
 
 ## 退出码

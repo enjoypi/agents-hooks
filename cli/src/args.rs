@@ -1,5 +1,5 @@
 use std::env;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use clap::{Parser, Subcommand, ValueEnum};
 use hook::client::{Protocol, antigravity, claude, codex};
@@ -28,8 +28,8 @@ pub(crate) struct Args {
 }
 
 impl Args {
-    pub(crate) fn into_parts(self) -> (PathBuf, Action) {
-        (self.config.unwrap_or_else(default_config), self.action)
+    pub(crate) fn into_parts(self) -> (Option<PathBuf>, Action) {
+        (self.config, self.action)
     }
 }
 
@@ -50,8 +50,8 @@ impl Name {
     }
 }
 
-fn default_config() -> PathBuf {
-    exe().with_extension("yaml")
+pub(crate) fn config_path(explicit: Option<&Path>) -> PathBuf {
+    explicit.map_or_else(|| exe().with_extension("yaml"), Path::to_path_buf)
 }
 
 #[expect(

@@ -32,7 +32,11 @@ fn file_name(path: &Path) -> &Path {
 fn healthy(config: &Path) -> bool {
     let mut input = PROBE.as_bytes();
     let mut output = Vec::new();
-    let code = guard::guard(claude(), config, Streams::new(&mut input, &mut output));
+    let code = guard::guard(
+        claude(),
+        Some(config),
+        Streams::new(&mut input, &mut output),
+    );
     let allowed = String::from_utf8_lossy(&output).contains(ALLOWED);
     (code, allowed) == (ExitCode::SUCCESS, true)
 }

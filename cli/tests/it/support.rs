@@ -36,19 +36,12 @@ pub(crate) fn bash(command: &str) -> String {
 }
 
 pub(crate) fn binary(args: &[&str], stdin: &str, envs: &[(&str, &str)]) -> Outcome<Output> {
-    let mut child = Command::new(env!("CARGO_BIN_EXE_agents-hooks"))
-        .args(args)
-        .envs(envs.iter().copied())
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()?;
-    child
-        .stdin
-        .take()
-        .ok_or("no stdin")?
-        .write_all(stdin.as_bytes())?;
-    Ok(child.wait_with_output()?)
+    spawn(
+        Command::new(env!("CARGO_BIN_EXE_agents-hooks"))
+            .args(args)
+            .envs(envs.iter().copied()),
+        stdin,
+    )
 }
 
 pub(crate) fn config(name: &str, body: &str) -> Outcome<String> {
@@ -76,4 +69,18 @@ pub(crate) fn run(args: &[&str], stdin: &mut dyn Read, stdout: &mut dyn Write) -
 
 pub(crate) fn shipped_guard(protocol: &str, stdin: &str) -> Outcome<(ExitCode, String)> {
     guard(&["--config", SHIPPED, "guard", protocol], stdin)
+}
+
+pub(crate) fn spawn(command: &mut Command, stdin: &str) -> Outcome<Output> {
+    let mut child = command
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()?;
+    child
+        .stdin
+        .take()
+        .ok_or("no stdin")?
+        .write_all(stdin.as_bytes())?;
+    Ok(child.wait_with_output()?)
 }
