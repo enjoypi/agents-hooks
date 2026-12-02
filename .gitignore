@@ -1,0 +1,4 @@
+/target
+rustc-ice-*.txt
+*.profraw
+node_modules

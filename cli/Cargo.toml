@@ -1,0 +1,26 @@
+[package]
+name = "cli"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[lib]
+test = false
+bench = false
+doctest = false
+
+[[bin]]
+name = "cli"
+path = "src/main.rs"
+test = false
+bench = false
+
+[dependencies]
+clap.workspace = true
+serde.workspace = true
+serde-saphyr.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+
+[lints]
+workspace = true

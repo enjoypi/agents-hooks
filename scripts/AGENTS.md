@@ -1,0 +1,38 @@
+# scripts
+
+## 通用
+
+- 只用 Bun 内置 API 与 `node:` 标准库；`package.json` 只放类型检查所需的 devDependencies
+- 从仓库根运行（`bun scripts/<x>.ts`），路径相对根；报错与提示用中文
+- 脚本不进覆盖率门禁；不依赖特定 AI agent 工具（钩子、技能等）
+- `replace` 不用替换串（`$\`` 等会被展开），改用函数或 `split`/`join`
+
+## check.ts
+
+- 新检查加进 `steps`（各步并发执行）
+
+## lints.ts
+
+- rustc lint 只保留 nightly 与 stable 都认识的，否则 release 报 unknown_lints
+- 解析出的 lint 数量低于下限即报错，防止 `-W help` 格式变化后静默删光 lint
+- 名字按码位比较排序，不用 `localeCompare`（结果随 locale 变，`--check` 会误报）
+
+## forbid.ts
+
+- 读文件只放过 ENOENT（已跟踪但工作区已删），其他错误抛出
+- 扫描清单为空即失败，防止列文件失效时静默通过；禁用项检查豁免自身（正则里本就含禁用项）
+
+## cov.ts
+
+- 一次编译完成 clippy 与测试：`RUSTC_WORKSPACE_WRAPPER=clippy-driver` 让工作区 crate 编译时顺带 lint，违规即编译失败；不要拆成 clippy 与 cov 两次编译
+- 带 `--no-cfg-coverage --no-cfg-coverage-nightly`，插桩代码与 release 一致；保留 `CARGO_INCREMENTAL=0`（开增量不更快）
+- `cargo llvm-cov test` 用 `.nothrow()` 并原样透传退出码，避免 Bun 的 ShellError 把输出再打印一遍
+- 不可并发运行：共用 `target/llvm-cov-target`，会互删 profraw，导致误报失败
+- release（stable 工具链与 profile 不同）、rust-analyzer（只出 rmeta，并入会抢锁并互相作废）不共用 `target/llvm-cov-target`
+- 始终 `--no-clean`，清理只由 stamp 决定：
+  - 硬哈希（工具链与 cargo-llvm-cov 版本、各成员的包名与 target 名）变则 `cargo llvm-cov clean` 全清：成员增删改名后，同名测试 target（都叫 `it`）的旧产物会混入报告
+  - 软哈希（其余影响编译或 lint 的输入）变则 `cargo llvm-cov clean --workspace`，只删成员产物、保留依赖；都未变只删 profraw
+- 两个哈希合起来须覆盖所有影响编译或 lint 的输入，坑：
+  - 环境变量用白名单，前缀匹配会被 `CARGO_TERM_COLOR` 等无关变量搅得 stamp 抖动
+  - `clippy.toml` 改动不触发重编，不进 stamp 就不会重新 lint
+  - 不用 `cargo config get`（需 `-Z`）
