@@ -1,15 +1,60 @@
-use std::path::{Path, PathBuf};
+use std::env;
+use std::path::PathBuf;
 
-use clap::Parser;
+use clap::{Parser, Subcommand, ValueEnum};
+use hook::client::{Protocol, antigravity, claude, codex};
+
+#[derive(Subcommand)]
+pub(crate) enum Action {
+    Guard {
+        protocol: Name,
+    },
+    Run {
+        #[arg(allow_hyphen_values = true)]
+        command: String,
+        cwd_file: Option<String>,
+    },
+}
 
 #[derive(Parser)]
 pub(crate) struct Args {
+    #[command(subcommand)]
+    action: Action,
     #[arg(long)]
-    config: PathBuf,
+    config: Option<PathBuf>,
 }
 
 impl Args {
-    pub(crate) fn config(&self) -> &Path {
-        &self.config
+    pub(crate) fn into_parts(self) -> (PathBuf, Action) {
+        (self.config.unwrap_or_else(default_config), self.action)
     }
+}
+
+#[derive(Clone, Copy, ValueEnum)]
+pub(crate) enum Name {
+    Antigravity,
+    Claude,
+    Codex,
+}
+
+impl Name {
+    pub(crate) fn client(self) -> &'static dyn Protocol {
+        match self {
+            Self::Antigravity => antigravity(),
+            Self::Claude => claude(),
+            Self::Codex => codex(),
+        }
+    }
+}
+
+fn default_config() -> PathBuf {
+    exe().with_extension("yaml")
+}
+
+#[expect(
+    clippy::expect_used,
+    reason = "the running executable always has a path"
+)]
+pub(crate) fn exe() -> PathBuf {
+    env::current_exe().expect("current executable path")
 }

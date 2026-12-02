@@ -1,1 +1,43 @@
-log_level: info
+log_level: warn
+cwd_file_prefix: ce-cwd-
+run_error_code: 1
+shell:
+  program: bash
+  args: [--noprofile, --norc, -c]
+env:
+  allow:
+    - PATH
+    - PWD
+    - HOME
+    - TMPDIR
+    - XDG_CACHE_HOME
+    - XDG_CONFIG_HOME
+    - XDG_DATA_HOME
+    - XDG_STATE_HOME
+    - BUN_OPTIONS
+    - GIT_CONFIG_PARAMETERS
+    - TEMP
+    - TMP
+    - USERPROFILE
+    - SYSTEMROOT
+    - WINDIR
+    - APPDATA
+    - LOCALAPPDATA
+    - COMSPEC
+    - PATHEXT
+  forced:
+    LC_ALL: C.UTF-8
+    LANG: C.UTF-8
+deny:
+  - pattern: '(^|[;&|(`\n]|(?:(?-u:\b)(?:ba|z|da|k)?sh[ \t]+-[a-zA-Z]*c|(?:^|[^-0-9A-Za-z_])(?:eval|exec))[ \t]+["''])[ \t]*rm[ \t]+-(rf|fr)[ \t]+(/+|~/?|\$HOME/?|"\$HOME"/?)\*?([ \t;&|"'']|$)'
+    reason: 禁止 rm -rf 删除 /、~ 或 $HOME
+  - pattern: '(^|[;&|(`\n]|(?:(?-u:\b)(?:ba|z|da|k)?sh[ \t]+-[a-zA-Z]*c|(?:^|[^-0-9A-Za-z_])(?:eval|exec))[ \t]+["''])[ \t]*([^ \t;&|(]*/)?python3?([ \t"'']|$)'
+    reason: 禁止直接执行 python/python3，改用 uv run
+  - pattern: '(^|[;&|(`\n]|(?:(?-u:\b)(?:ba|z|da|k)?sh[ \t]+-[a-zA-Z]*c|(?:^|[^-0-9A-Za-z_])(?:eval|exec))[ \t]+["''])[ \t]*([^ \t;&|(]*/)?pip3?([ \t"'']|$)'
+    reason: 禁止 pip/pip3，改用 uv
+  - pattern: '(^|[;&|(`\n]|(?:(?-u:\b)(?:ba|z|da|k)?sh[ \t]+-[a-zA-Z]*c|(?:^|[^-0-9A-Za-z_])(?:eval|exec))[ \t]+["''])[ \t]*([^ \t;&|(]*/)?(npm|pnpm|npx|yarn)([ \t"'']|$)'
+    reason: 禁止 npm/pnpm/npx/yarn，改用 bun / bun x
+  - pattern: '(^|[;&|(`\n]|(?:(?-u:\b)(?:ba|z|da|k)?sh[ \t]+-[a-zA-Z]*c|(?:^|[^-0-9A-Za-z_])(?:eval|exec))[ \t]+["''])[ \t]*([^ \t;&|(]*/)?(perl|ruby)([ \t"'']|$)'
+    reason: 禁止 perl/ruby，脚本改用 Bun+TypeScript
+  - pattern: '(^|[;&|(\n`])[ \t]*git(?:[ \t]+(?:-[cC][ \t]+[^ \t]+|--[a-z][a-z-]*(?:=[^ \t]+)?))*[ \t]+push(?-u:\b)[^;&|\n]*[ \t](?:--force|-[a-zA-Z]*f[a-zA-Z]*)([ \t\n]|$)'
+    reason: 禁止 git push --force / -f 覆盖远端，改写历史用 --force-with-lease

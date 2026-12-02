@@ -33,7 +33,7 @@
 
 ## 文档分工
 
-- AGENTS.md 给 AI：只写规则、约束、同步清单、非显然的原因与坑，不复述能从代码或配置直接读出的事实；改动 `cli/`、`scripts/` 前先读该目录的 AGENTS.md
+- AGENTS.md 给 AI：只写规则、约束、同步清单、非显然的原因与坑，不复述能从代码或配置直接读出的事实；改动 `cli/`、`hook/`、`scripts/` 前先读该目录的 AGENTS.md
 - `docs/requirements.md` 给人：只写业务需求，不写命令、路径、字段名、退出码等技术细节；新功能按“用途、输入、输出、规则、异常”加一节
 - `README.md` 只写使用方法
 - 同一内容只写一处，别处用“节名”引用；改节名时同步各引用处
@@ -80,7 +80,7 @@ allow 只限下列各项，新增须归入其一并写进本节：
 - 互斥（每对前者 allow）：`implicit_return`/`needless_return`、`question_mark_used`/`question_mark`、`self_named_module_files`/`mod_module_files`、`pub_with_shorthand`/`pub_without_shorthand`、`redundant_pub_crate`/`unreachable_pub`；由此结尾不写 `return`、用 `?`、模块用 `x.rs` + `x/` 不用 `mod.rs`、crate 内可见用 `pub(crate)`
 - 与无注释规则冲突：`missing_docs`、`missing_docs_in_private_items`、`missing_errors_doc`
 - 局部 `#[expect]` 只用于 `clippy::expect_used`，用法见本文件“Rust 工程”
-- 与其他规则冲突：`single_call_fn`（64 行拆分）、`tests_outside_test_module`（测试分文件）、`missing_trait_methods`（部分默认方法 unstable）、`missing_inline_in_public_items`（见本文件“测试与覆盖率”）、`unused_crate_dependencies`（cargo test 时 bin 与集成测试误报）、`wildcard_dependencies`（版本写 `*`）
+- 与其他规则冲突：`single_call_fn`（64 行拆分）、`tests_outside_test_module`（测试分文件）、`missing_trait_methods`（部分默认方法 unstable）、`missing_inline_in_public_items`（见本文件“测试与覆盖率”）、`unused_crate_dependencies`（cargo test 时 bin 与集成测试误报）、`wildcard_dependencies`（版本写 `*`）、`non_ascii_literal`（字符串一律 UTF-8，可直接写中文）
 
 ### deny 带来的写法
 
@@ -88,7 +88,6 @@ allow 只限下列各项，新增须归入其一并写进本节：
 - `*separated_literal_suffix` 两条：不写字面量类型后缀，用类型标注
 - `pattern_type_mismatch`、`ref_patterns`：对引用 match 改用组合子
 - `field_scoped_visibility_modifiers`：字段私有，加访问方法
-- `non_ascii_literal`：源码字符串（含测试）只用 ASCII
 - `std_instead_of_core`、`std_instead_of_alloc`、`alloc_instead_of_core`：`core::`、`alloc::` 优先于 `std::`
 - `absolute_paths`（阈值 1）：多段路径一律 `use` 导入具体项；与本地项重名时改名或用 `as` 别名
 - `too_many_arguments`（阈值 3，含 `self`）、`fn_params_excessive_bools`（阈值 0）：多参数打包为 `Copy` 结构体，字段私有；不传 bool 参数，用 `&io::Result<()>` 等替代

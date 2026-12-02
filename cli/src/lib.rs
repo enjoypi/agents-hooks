@@ -1,44 +1,40 @@
+extern crate alloc;
+
 mod args;
 mod config;
+mod guard;
 mod log;
+mod shell;
 
 use std::ffi::OsString;
-use std::io::{self, Write as _};
+use std::io::{self, Read, Write};
 use std::process::ExitCode;
 
 use clap::{Error, Parser as _};
-use tracing::dispatcher::with_default;
 
-use crate::args::Args;
-
-const CONFIG_ERROR: u8 = 2;
+use crate::args::{Action, Args};
+use crate::guard::Streams;
 
 #[expect(clippy::expect_used, reason = "clap exit codes are 0 or 2")]
 fn clap_code(err: &Error) -> u8 {
     u8::try_from(err.exit_code()).expect("clap exit code fits u8")
 }
 
-fn emit(code: u8, written: &io::Result<()>) -> ExitCode {
+pub(crate) fn emit(code: u8, written: &io::Result<()>) -> ExitCode {
     ExitCode::from(code.max(u8::from(written.is_err())))
 }
 
-fn execute(args: &Args) -> ExitCode {
-    match config::load(args.config()) {
-        Ok(settings) => {
-            with_default(settings.log(), || tracing::info!("ready"));
-            ExitCode::SUCCESS
-        }
-        Err(err) => fail(&err),
+fn execute(args: Args, streams: Streams<'_>) -> ExitCode {
+    let (config, action) = args.into_parts();
+    match action {
+        Action::Guard { protocol } => guard::guard(protocol.client(), &config, streams),
+        Action::Run { command, cwd_file } => shell::run(&config, &command, cwd_file.as_deref()),
     }
 }
 
-fn fail(err: &str) -> ExitCode {
-    emit(CONFIG_ERROR, &writeln!(io::stderr().lock(), "{err}"))
-}
-
-pub fn run(args: Vec<OsString>) -> ExitCode {
+pub fn run(args: Vec<OsString>, stdin: &mut dyn Read, stdout: &mut dyn Write) -> ExitCode {
     match Args::try_parse_from(args) {
-        Ok(parsed) => execute(&parsed),
+        Ok(parsed) => execute(parsed, Streams::new(stdin, stdout)),
         Err(err) => emit(clap_code(&err), &err.print()),
     }
 }

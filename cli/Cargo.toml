@@ -10,17 +10,21 @@ bench = false
 doctest = false
 
 [[bin]]
-name = "cli"
+name = "agents-hooks"
 path = "src/main.rs"
 test = false
 bench = false
 
 [dependencies]
 clap.workspace = true
+hook.workspace = true
+jiff.workspace = true
 serde.workspace = true
 serde-saphyr.workspace = true
+serde_json.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
+
 
 [lints]
 workspace = true

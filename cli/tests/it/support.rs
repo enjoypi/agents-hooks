@@ -1,22 +1,79 @@
+use core::error::Error;
 use std::ffi::OsString;
 use std::fs;
-use std::io;
-use std::process::{Command, ExitCode, Output};
+use std::io::{self, Read, Write};
+use std::process::{Command, ExitCode, Output, Stdio};
 
 use cli::run as run_cli;
+use serde_json::{Value, from_str, json};
 
-pub(crate) const YAML: &str = "log_level: debug\n";
+pub(crate) const SHIPPED: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/config.yaml");
 
-pub(crate) fn binary(args: &[&str]) -> io::Result<Output> {
-    Command::new(env!("CARGO_BIN_EXE_cli")).args(args).output()
+pub(crate) const SHIPPED_YAML: &str = include_str!("../../config.yaml");
+
+pub(crate) struct Broken;
+
+impl Read for Broken {
+    fn read(&mut self, _buf: &mut [u8]) -> io::Result<usize> {
+        Err(io::Error::other("broken"))
+    }
 }
 
-pub(crate) fn config(name: &str, body: &str) -> io::Result<String> {
+impl Write for Broken {
+    fn flush(&mut self) -> io::Result<()> {
+        Err(io::Error::other("broken"))
+    }
+
+    fn write(&mut self, _buf: &[u8]) -> io::Result<usize> {
+        Err(io::Error::other("broken"))
+    }
+}
+
+pub(crate) type Outcome<T> = Result<T, Box<dyn Error>>;
+
+pub(crate) fn bash(command: &str) -> String {
+    json!({"tool_name": "Bash", "tool_input": {"command": command}}).to_string()
+}
+
+pub(crate) fn binary(args: &[&str], stdin: &str, envs: &[(&str, &str)]) -> Outcome<Output> {
+    let mut child = Command::new(env!("CARGO_BIN_EXE_agents-hooks"))
+        .args(args)
+        .envs(envs.iter().copied())
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()?;
+    child
+        .stdin
+        .take()
+        .ok_or("no stdin")?
+        .write_all(stdin.as_bytes())?;
+    Ok(child.wait_with_output()?)
+}
+
+pub(crate) fn config(name: &str, body: &str) -> Outcome<String> {
     let path = format!("{}/{name}", env!("CARGO_TARGET_TMPDIR"));
     fs::write(&path, body)?;
     Ok(path)
 }
 
-pub(crate) fn run(args: &[&str]) -> ExitCode {
-    run_cli(args.iter().map(OsString::from).collect())
+pub(crate) fn guard(args: &[&str], stdin: &str) -> Outcome<(ExitCode, String)> {
+    let mut input = stdin.as_bytes();
+    let mut output = Vec::new();
+    let code = run(args, &mut input, &mut output);
+    Ok((code, String::from_utf8(output)?))
+}
+
+pub(crate) fn json(text: &str) -> Outcome<Value> {
+    Ok(from_str(text)?)
+}
+
+pub(crate) fn run(args: &[&str], stdin: &mut dyn Read, stdout: &mut dyn Write) -> ExitCode {
+    let mut full = vec![OsString::from("agents-hooks")];
+    full.extend(args.iter().map(OsString::from));
+    run_cli(full, stdin, stdout)
+}
+
+pub(crate) fn shipped_guard(protocol: &str, stdin: &str) -> Outcome<(ExitCode, String)> {
+    guard(&["--config", SHIPPED, "guard", protocol], stdin)
 }

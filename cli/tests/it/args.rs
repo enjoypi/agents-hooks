@@ -1,9 +1,12 @@
 use std::process::ExitCode;
 
-use crate::support::run;
+use crate::support::guard;
 
 #[test]
 fn help_and_bad_args_follow_clap_codes() {
-    assert_eq!(run(&["cli", "--help"]), ExitCode::SUCCESS);
-    assert_eq!(run(&["cli", "--bogus"]), ExitCode::from(2));
+    let bad = ExitCode::from(2);
+    assert_eq!(guard(&["--help"], "").unwrap().0, ExitCode::SUCCESS, "help");
+    for args in [&["--bogus"][..], &["guard"], &["guard", "bogus"], &["run"]] {
+        assert_eq!(guard(args, "").unwrap().0, bad, "{args:?}");
+    }
 }

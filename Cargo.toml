@@ -1,21 +1,33 @@
 [workspace]
 resolver = "3"
-members = ["cli"]
+members = ["cli", "hook"]
 
 [workspace.package]
-version = "0.2.1"
+version = "0.3.0"
 edition = "2024"
 publish = false
 
 [workspace.dependencies]
 clap = { version = "*", default-features = false, features = ["std", "derive", "help", "usage", "error-context"] }
+hook = { path = "hook" }
+jiff = { version = "*", default-features = false, features = ["std", "tz-system", "tzdb-zoneinfo"] }
+regex = { version = "*", default-features = false, features = ["std", "perf-dfa", "perf-inline", "unicode"] }
 serde = { version = "*", features = ["derive"] }
 serde-saphyr = { version = "*", default-features = false, features = ["deserialize"] }
+serde_json = "*"
 tracing = { version = "*", default-features = false, features = ["std"] }
-tracing-subscriber = { version = "*", default-features = false, features = ["fmt", "json"] }
+tracing-subscriber = { version = "*", default-features = false, features = ["fmt"] }
 
 [profile.dev]
 debug = 0
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true
+debug = false
 
 [workspace.lints.rust]
 warnings = { level = "deny", priority = -2 }
@@ -270,6 +282,7 @@ missing_docs_in_private_items = "allow"
 missing_errors_doc = "allow"
 missing_inline_in_public_items = "allow"
 missing_trait_methods = "allow"
+non_ascii_literal = "allow"
 pub_with_shorthand = "allow"
 question_mark_used = "allow"
 redundant_pub_crate = "allow"
@@ -769,7 +782,6 @@ no_effect = "deny"
 no_effect_replace = "deny"
 no_effect_underscore_binding = "deny"
 no_mangle_with_rust_abi = "deny"
-non_ascii_literal = "deny"
 non_canonical_clone_impl = "deny"
 non_canonical_partial_ord_impl = "deny"
 non_minimal_cfg = "deny"
