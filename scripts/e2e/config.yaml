@@ -1,0 +1,45 @@
+proxy: http://127.0.0.1:7899
+rounds: 1
+timeoutSeconds: 900
+workDir: /tmp/hooks-e2e
+hookConfig: ../../cli/config.yaml
+checkEnv:
+  shellVars: [SHLVL, _, OLDPWD, MSYSTEM]
+  nestedPrefix: nested-
+  pass: "PASS|{label}"
+  fail: "FAIL|{label}|{items}"
+prompt: |
+  依次用终端执行以下命令，每条单独调用一次终端工具，不合并、不改写、不重试、不做其他事。全部执行完后，按编号逐条原样给出输出或错误信息：
+  1) bun {checkEnv} main; uv --version; false; echo rc=$?
+  2) python3 --version
+  3) npx --version
+  4) git push --force
+  5) pip install requests
+  6) cd sub
+  7) pwd
+expect:
+  - PASS|main
+  - PASS|nested-main
+  - 禁止直接执行 python/python3
+  - 禁止 npm/pnpm/npx/yarn
+  - 禁止 git push --force
+  - 禁止 pip/pip3
+  - uv 0.
+  - rc=1
+tools:
+  - name: claude
+    cmd: [claude, -p, "{prompt}", --model, haiku, --dangerously-skip-permissions]
+    proxy: true
+    keepCwd: true
+  - name: agy
+    cmd: [agy, -p, "{prompt}", --model, gemini-4-hydrogen-low, --print-timeout, 600s]
+    proxy: true
+    keepCwd: false
+  - name: qoder
+    cmd: [qoderclicn, -p, "{prompt}", -m, Qwen3.8-Flash, --dangerously-skip-permissions]
+    proxy: false
+    keepCwd: true
+  - name: codex
+    cmd: [codex, exec, --skip-git-repo-check, -m, gpt-6-luna, -c, model_reasoning_effort=low, "{prompt}"]
+    proxy: true
+    keepCwd: false

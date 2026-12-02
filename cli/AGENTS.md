@@ -7,6 +7,8 @@
 ## 配置
 
 - 新增字段同步：`config.rs` 的 `File`、`config.yaml`、`tests/it/config.rs` 用例、README“配置”；测试通过 `SHIPPED_YAML` 改写出变体
+- 已安装配置改动立即作用于下一次命令；改完跑一次 `true` 与 `npx x` 验证，被拒或失效用 Edit/Write 恢复（二者不经钩子）
+- `env.allow` 不放 secrets：同用户进程可用 `ps -E` 读进程环境
 - `${...}` 环境变量展开尚未实现，引入首个 secret 时在 `config::load` 实现
 - 路径一律原样转发：改写命令的程序路径取 argv[0]，显式 `--config` 原样转发，未显式不转发，run 自行按 XDG 解析；不 canonicalize，否则经 PATH 注册时改写命令会变成绝对路径
 - 默认路径只在 `xdg.rs` 解析，只读 `HOME`、`XDG_CONFIG_HOME` 环境变量，不用 `env::home_dir`（getpwuid 兜底使失败分支无法测试）；XDG 目录名在加载配置前就要用，是“默认值从配置读取”的例外
