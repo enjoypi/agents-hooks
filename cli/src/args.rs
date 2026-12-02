@@ -3,6 +3,8 @@ use std::path::PathBuf;
 use clap::{Parser, Subcommand, ValueEnum};
 use hook::client::{Protocol, antigravity, claude, codex};
 
+use crate::xdg::NAME;
+
 #[derive(Subcommand)]
 pub(crate) enum Action {
     Guard {
@@ -19,6 +21,7 @@ pub(crate) enum Action {
 }
 
 #[derive(Parser)]
+#[command(name = NAME, version)]
 pub(crate) struct Args {
     #[command(subcommand)]
     action: Action,

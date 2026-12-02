@@ -161,7 +161,7 @@ agents-hooks install [目录]
 
 - guard：从 stdin 读取钩子输入，向 stdout 写出决定
 - run：由 guard 改写后的命令调用，一般不手动执行
-- 帮助：`agents-hooks --help`
+- 帮助：`agents-hooks --help`；版本：`agents-hooks --version`
 - 改写命令中的程序路径与 `--config` 均按调用时的写法原样转发：注册为 `agents-hooks guard <协议>` 时须 `~/.local/bin` 在客户端与会话的 PATH 中；含 `/` 的相对路径在会话 `cd` 后失效，应改用程序名或绝对路径
 
 ## 退出码
