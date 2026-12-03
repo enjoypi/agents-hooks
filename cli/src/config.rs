@@ -33,8 +33,8 @@ struct File {
     cwd_file_prefix: String,
     deny: Vec<Rule>,
     env: Env,
+    error_code: u8,
     log_level: String,
-    run_error_code: u8,
     shell: Shell,
 }
 
@@ -56,12 +56,12 @@ impl Settings {
         &self.file.env
     }
 
-    pub(crate) const fn level(&self) -> LevelFilter {
-        self.level
+    pub(crate) const fn error_code(&self) -> u8 {
+        self.file.error_code
     }
 
-    pub(crate) const fn run_error_code(&self) -> u8 {
-        self.file.run_error_code
+    pub(crate) const fn level(&self) -> LevelFilter {
+        self.level
     }
 
     pub(crate) const fn shell(&self) -> &Shell {

@@ -12,7 +12,7 @@ use crate::emit;
 const UNAVAILABLE: u8 = 1;
 
 fn launch(settings: &Settings, command: &str, cwd_file: Option<&str>) -> (u8, String) {
-    let code = settings.run_error_code();
+    let code = settings.error_code();
     if command.trim().is_empty() {
         return (code, "缺少参数：命令".to_owned());
     }

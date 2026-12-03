@@ -10,7 +10,8 @@
 - 已安装配置改动立即作用于下一次命令；改完跑一次 `true` 与 `npx x` 验证，被拒或失效用 Edit/Write 恢复（二者不经钩子）
 - `env.allow` 不放 secrets：同用户进程可用 `ps -E` 读进程环境
 - `${...}` 环境变量展开尚未实现，引入首个 secret 时在 `config::load` 实现
-- 路径一律原样转发：改写命令的程序路径取 argv[0]，显式 `--config` 原样转发，未显式不转发，run 自行按 XDG 解析；不 canonicalize，否则经 PATH 注册时改写命令会变成绝对路径
+- 两个 bin 共用 lib：`guard-bash`（钩子与 install）、`clean-bash`（干净执行）；配置目录名仍为 `agents-hooks`
+- 路径一律原样转发：改写命令的程序路径取 guard-bash 的 argv[0] 同目录的 `clean-bash`（不含 `/` 时只写名字），显式 `--config` 原样转发，未显式不转发，clean-bash 自行按 XDG 解析；不 canonicalize，否则经 PATH 注册时改写命令会变成绝对路径
 - 默认路径只在 `xdg.rs` 解析，只读 `HOME`、`XDG_CONFIG_HOME` 环境变量，不用 `env::home_dir`（getpwuid 兜底使失败分支无法测试）；XDG 目录名在加载配置前就要用，是“默认值从配置读取”的例外
 - argv[0] 须在 `try_parse_from` 前取：空 args 时 clap 先报错，取空串的分支才可测
 - 报错文本（`guard.rs`、`shell.rs` 中的中文常量）与协议字段名不进配置：配置加载失败时也要用，是“业务字符串从配置读取”的例外
@@ -19,7 +20,7 @@
 
 - guard 除参数错误外一律退出 0，错误转为该协议的拒绝输出：Claude 把 0、2 以外的退出码视为非阻塞错误，命令会绕过护栏；故禁止 panic 路径
 - guard 先读完 stdin 再加载配置：配置出错时提前退出会让写 stdin 的一方收到 EPIPE（CI 上偶发测试失败）
-- 参数错误固定为 2（与 clap 一致）；run 在配置不可用时固定为 1；二者是“数值常量从配置读取”的例外
+- 参数错误固定为 2（与 clap 一致）；clean-bash 在配置不可用时固定为 1；二者是“数值常量从配置读取”的例外
 - 写输出失败用 `max` 合成退出码，不引入分支，故不为写失败补分支用例
 - 改动时同步 README“退出码”
 
@@ -28,10 +29,11 @@
 - `log.rs` 输出 OpenTelemetry 日志数据模型的 JSON 行：`timeUnixNano` 为字符串，`time` 为 RFC 9557（进程时区，jiff 读 `TZ` 或 `/etc/localtime`）；字段统一经 `record_debug` 取值，message 作 `body`，其余入 `attributes`
 - 时间只在真正写日志时取，默认 warn 级别下正常路径不触发时区加载
 
-## run
+## clean-bash
 
 - 不初始化日志：exec 后它的 stderr 即命令的 stderr
-- stdin 置空：Claude Code 见命令含 `<` 即不加 `< /dev/null`，而改写命令必含 `<`（读 cwd 文件），继承的 socket 永不 EOF，不带路径的 `rg` 等永久挂起；接入新客户端时先确认其 shell 工具不向命令写 stdin，否则数据会被静默丢弃
+- 改写命令在命令前加 `--`，`shell.args` 也以 `--` 结尾：否则 `-` 开头的命令被 clap 或 bash 当作选项
+- stdin 置空：Claude Code 见命令含 `<` 即不加 `< /dev/null`，继承的 socket 永不 EOF，不带路径的 `rg` 等永久挂起；改写命令已不含 `<`，置空仍防命令自身含 `<` 的情形；接入新客户端时先确认其 shell 工具不向命令写 stdin，否则数据会被静默丢弃
 - exec 成功后进程被替换、不写 profraw；exec 失败路径只在子进程里测：std 的 exec 会临时替换进程 `environ`，in-process 调用会让并行测试的 spawn 偶发 EFAULT（Bad address）
 
 ## install
@@ -39,6 +41,7 @@
 - 默认配置由 `include_str!` 内嵌 `config.yaml`，发布的二进制自带；已有配置一律保留
 - 先复制为 `*.tmp` 再 rename：原地覆盖正在使用的二进制，macOS 签名缓存会让新进程被杀（137），客户端视为非阻塞错误，命令绕过护栏
 - 自检直接在进程内调用 guard，不 spawn 安装后的二进制
+- 先装 clean-bash 再装 guard-bash：guard-bash 一旦更新即改写为新格式，clean-bash 须已就位
 - 测试只能经子进程调用 `CARGO_BIN_EXE`：in-process 时 `current_exe` 是测试程序本身；须设 `XDG_CONFIG_HOME` 或 `HOME` 到临时目录，否则写入开发者真实配置
 - 发布二进制只由 GitHub Actions 构建：本机产物嵌有 `~/.cargo/registry` 绝对路径（含用户名），`strip` 去不掉
 

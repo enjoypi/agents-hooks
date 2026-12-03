@@ -2,10 +2,10 @@ use std::env;
 use std::io;
 use std::process::ExitCode;
 
-use cli::run;
+use cli::guard_bash;
 
 fn main() -> ExitCode {
-    run(
+    guard_bash(
         env::args_os().collect(),
         &mut io::stdin().lock(),
         &mut io::stdout().lock(),

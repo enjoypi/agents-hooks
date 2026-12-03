@@ -13,8 +13,9 @@ use std::io::{self, Read, Write};
 use std::process::ExitCode;
 
 use clap::{Error, Parser as _};
+use hook::client::{antigravity, claude, codex};
 
-use crate::args::{Action, Args};
+use crate::args::{Action, CleanArgs, GuardArgs};
 use crate::guard::{Invocation, Streams};
 
 #[expect(clippy::expect_used, reason = "clap exit codes are 0 or 2")]
@@ -22,31 +23,42 @@ fn clap_code(err: &Error) -> u8 {
     u8::try_from(err.exit_code()).expect("clap exit code fits u8")
 }
 
+#[must_use = "exit code"]
+pub fn clean_bash(args: Vec<OsString>) -> ExitCode {
+    match CleanArgs::try_parse_from(args) {
+        Ok(parsed) => shell::run(parsed.config(), parsed.script(), parsed.cwd_file()),
+        Err(err) => rejected(&err),
+    }
+}
+
 pub(crate) fn emit(code: u8, written: &io::Result<()>) -> ExitCode {
     ExitCode::from(code.max(u8::from(written.is_err())))
 }
 
-fn execute(args: Args, program: &str, streams: Streams<'_>) -> ExitCode {
+fn execute(args: GuardArgs, program: &str, streams: Streams<'_>) -> ExitCode {
     let (config, action) = args.into_parts();
-    match action {
-        Action::Guard { protocol } => guard::guard(
-            protocol.client(),
-            Invocation::new(program, config.as_deref()),
-            streams,
-        ),
-        Action::Install { dir } => install::install(dir.as_deref(), streams.into_stdout()),
-        Action::Run { command, cwd_file } => {
-            shell::run(config.as_deref(), &command, cwd_file.as_deref())
+    let invocation = Invocation::new(program, config.as_deref());
+    let protocol = match action {
+        Action::Antigravity => antigravity(),
+        Action::Claude => claude(),
+        Action::Codex => codex(),
+        Action::Install { dir } => {
+            return install::install(dir.as_deref(), streams.into_stdout());
         }
-    }
+    };
+    guard::guard(protocol, invocation, streams)
 }
 
-pub fn run(args: Vec<OsString>, stdin: &mut dyn Read, stdout: &mut dyn Write) -> ExitCode {
+pub fn guard_bash(args: Vec<OsString>, stdin: &mut dyn Read, stdout: &mut dyn Write) -> ExitCode {
     let program = args
         .first()
         .map_or_else(String::new, |arg| arg.to_string_lossy().into_owned());
-    match Args::try_parse_from(args) {
+    match GuardArgs::try_parse_from(args) {
         Ok(parsed) => execute(parsed, &program, Streams::new(stdin, stdout)),
-        Err(err) => emit(clap_code(&err), &err.print()),
+        Err(err) => rejected(&err),
     }
+}
+
+fn rejected(err: &Error) -> ExitCode {
+    emit(clap_code(err), &err.print())
 }

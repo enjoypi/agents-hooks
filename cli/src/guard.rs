@@ -12,6 +12,7 @@ use serde_json::{Value, from_slice};
 use tracing::dispatcher::with_default;
 use tracing::warn;
 
+use crate::args::CLEAN;
 use crate::config::{self, Settings};
 use crate::{emit, log};
 
@@ -44,6 +45,13 @@ impl<'io> Streams<'io> {
     pub(crate) fn new(stdin: &'io mut dyn Read, stdout: &'io mut dyn Write) -> Self {
         Self { stdin, stdout }
     }
+}
+
+fn clean_program(guard: &str) -> String {
+    if !guard.contains('/') {
+        return CLEAN.to_owned();
+    }
+    Path::new(guard).with_file_name(CLEAN).display().to_string()
 }
 
 fn cwd_file(prefix: &str) -> String {
@@ -96,7 +104,7 @@ fn read(stdin: &mut dyn Read) -> Result<Vec<u8>, String> {
 fn runner(settings: &Settings, invocation: Invocation<'_>) -> Runner {
     let forwarded = invocation.config.map(|path| path.display().to_string());
     Runner::new(
-        invocation.program,
+        &clean_program(invocation.program),
         forwarded.as_deref(),
         cwd_file(settings.cwd_file_prefix()),
     )

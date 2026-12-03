@@ -9,7 +9,7 @@ fn bad_pattern_denies() {
     let yaml = format!("{SHIPPED_YAML}  - pattern: '('\n    reason: bad\n");
     let path = config("bad-pattern.yaml", &yaml).unwrap();
     assert!(
-        denied(&["--config", &path, "guard", "claude"], "regex").unwrap(),
+        denied(&["--config", &path, "claude"], "regex").unwrap(),
         "regex"
     );
 }
@@ -24,7 +24,7 @@ fn default_config_follows_xdg() {
         (&relative[..], missing.as_str()),
         (&[("HOME", ""), ("XDG_CONFIG_HOME", "")][..], "HOME"),
     ] {
-        let out = binary(&["guard", "claude"], &bash("ls"), envs).unwrap();
+        let out = binary(&["claude"], &bash("ls"), envs).unwrap();
         let text = String::from_utf8(out.stdout).unwrap();
         assert!(out.status.success(), "{needle}");
         assert!(text.contains("\"permissionDecision\":\"deny\""), "{text}");
@@ -53,7 +53,7 @@ fn invalid_config_denies() {
     ] {
         let path = config(name, &yaml).unwrap();
         assert!(
-            denied(&["--config", &path, "guard", "claude"], name).unwrap(),
+            denied(&["--config", &path, "claude"], name).unwrap(),
             "{name}"
         );
     }
@@ -64,7 +64,7 @@ fn unreadable_config_denies() {
     let dir = env!("CARGO_TARGET_TMPDIR");
     for path in ["/nonexistent/config.yaml", dir] {
         assert!(
-            denied(&["--config", path, "guard", "claude"], path).unwrap(),
+            denied(&["--config", path, "claude"], path).unwrap(),
             "{path}"
         );
     }

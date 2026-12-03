@@ -30,11 +30,11 @@ jobs:
         run: test "$GITHUB_REF_NAME" = "v$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[] | select(.name == "cli") | .version')"
       - run: cargo test --release --locked
       - run: cargo build --release --locked --target ${{ matrix.target }}
-      - run: mv target/${{ matrix.target }}/release/agents-hooks ${{ matrix.asset }}
+      - run: tar -czf ${{ matrix.asset }}.tar.gz -C target/${{ matrix.target }}/release guard-bash clean-bash
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.asset }}
-          path: ${{ matrix.asset }}
+          path: ${{ matrix.asset }}.tar.gz
 
   release:
     needs: build

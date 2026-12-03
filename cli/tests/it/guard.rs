@@ -28,11 +28,7 @@ fn bad_input_denies() {
         );
     }
     let mut output = Vec::new();
-    let code = run(
-        &["--config", SHIPPED, "guard", "codex"],
-        &mut Broken,
-        &mut output,
-    );
+    let code = run(&["--config", SHIPPED, "codex"], &mut Broken, &mut output);
     assert_eq!(code, ExitCode::SUCCESS, "read failure exits 0");
     assert!(
         String::from_utf8(output).unwrap().contains("broken"),
@@ -53,14 +49,24 @@ fn claude_passes_other_tools_silently() {
 #[test]
 fn claude_rewrites_with_cwd_file() {
     let command = command_of(&shipped_guard("claude", &bash("ls")).unwrap().1).unwrap();
-    let first = command.lines().next().unwrap_or_default();
     assert!(
-        first.starts_with(&format!(
-            "command 'agents-hooks' --config '{SHIPPED}' run 'ls' '"
+        command.starts_with(&format!(
+            "__ce() {{ command 'clean-bash' --config '{SHIPPED}' -- 'ls' '"
         )),
-        "{first}"
+        "{command}"
     );
-    assert!(first.contains("/ce-cwd-"), "{first}");
+    assert!(command.contains("/ce-cwd-"), "{command}");
+}
+
+#[test]
+fn clean_bash_sits_beside_guard_bash() {
+    let out = binary(&["--config", SHIPPED, "codex"], &bash("ls"), &[]).unwrap();
+    let dir = env!("CARGO_BIN_EXE_guard-bash").trim_end_matches("guard-bash");
+    assert_eq!(
+        command_of(&String::from_utf8(out.stdout).unwrap()).unwrap(),
+        format!("command '{dir}clean-bash' --config '{SHIPPED}' -- 'ls'"),
+        "sibling"
+    );
 }
 
 fn command_of(out: &str) -> Outcome<String> {
@@ -76,7 +82,7 @@ fn command_of(out: &str) -> Outcome<String> {
 fn logs_are_otel_records() {
     let zone = [("TZ", "Asia/Shanghai")];
     let warn: u8 = 13;
-    let loud = binary(&["--config", SHIPPED, "guard", "claude"], "{oops", &zone).unwrap();
+    let loud = binary(&["--config", SHIPPED, "claude"], "{oops", &zone).unwrap();
     assert!(loud.status.success(), "exit 0");
     let record = json(&String::from_utf8(loud.stderr).unwrap()).unwrap();
     let time = record
@@ -105,7 +111,7 @@ fn logs_are_otel_records() {
 fn logs_off_is_silent() {
     let yaml = SHIPPED_YAML.replace("log_level: warn", "log_level: off");
     let quiet = config("off.yaml", &yaml).unwrap();
-    let silent = binary(&["--config", &quiet, "guard", "claude"], "{oops", &[]).unwrap();
+    let silent = binary(&["--config", &quiet, "claude"], "{oops", &[]).unwrap();
     assert_eq!(String::from_utf8(silent.stderr).unwrap(), "", "off");
 }
 
@@ -113,7 +119,7 @@ fn logs_off_is_silent() {
 fn write_failure_exits_one() {
     let input = bash("ls");
     let code = run(
-        &["--config", SHIPPED, "guard", "claude"],
+        &["--config", SHIPPED, "claude"],
         &mut input.as_bytes(),
         &mut Broken,
     );

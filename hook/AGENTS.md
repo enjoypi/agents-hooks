@@ -19,6 +19,8 @@
 
 ## cwd 回传
 
-- 内层 bash 退出时仅在目录变化时写 cwd 文件；外层仅在文件非空时 `read`、`cd`、`rm`，不 cd 的命令零额外进程
-- 外层避免 fork：不用 `$(<f)` 与 `(exit n)`，用 `read` 与函数 `return`
+- 内层 bash 退出时仅在目录变化时写 cwd 文件，内容是一行 `builtin cd ${ZSH_VERSION:+-q} -- <%q 路径>`；外层仅在文件非空时 `.` 执行并 `rm`，不 cd 的命令零额外进程
+- 外层包成自删除函数 `__ce`，退出码存 `$1`，不留变量与函数；不用 `read <f`：命令含 `<` 时 Claude Code 不再置空 stdin
+- 外层避免 fork：不用 `$(<f)` 与 `(exit n)`
+- 不用 fd 回传：后台进程继承 fd，外层 `$(…)` 会等到它退出；不让 clean-bash 常驻中转：多一级进程
 - 命令自设 `trap … EXIT` 会覆盖回写

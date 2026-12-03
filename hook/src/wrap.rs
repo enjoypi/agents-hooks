@@ -12,7 +12,7 @@ impl Runner {
         let option = config.map_or_else(String::new, |path| format!(" --config {}", quote(path)));
         Self {
             cwd_file,
-            prefix: format!("command {}{option} run", quote(exe)),
+            prefix: format!("command {}{option} --", quote(exe)),
         }
     }
 
@@ -23,10 +23,8 @@ impl Runner {
         }
         let file = quote(&self.cwd_file);
         format!(
-            "{run} {file}\n__ce_rc=$?\nif [ -s {file} ]; then IFS= read -r __ce_d <{file}; \
-             if [ -n \"${{ZSH_VERSION-}}\" ]; then builtin cd -q -- \"$__ce_d\"; \
-             else builtin cd -- \"$__ce_d\"; fi; command rm -f {file}; fi\n\
-             __ce_ret() {{ return \"$1\"; }}; __ce_ret \"$__ce_rc\""
+            "__ce() {{ {run} {file}; set -- \"$?\"; if [ -s {file} ]; then . {file}; \
+             command rm -f {file}; fi; unset -f __ce; return \"$1\"; }}; __ce"
         )
     }
 }
@@ -36,7 +34,11 @@ pub fn inner_script(command: &str, cwd_file: Option<&str>) -> String {
     cwd_file.map_or_else(
         || command.to_owned(),
         |file| {
-            let trap = format!("[ \"$PWD\" = \"$__ce0\" ] || pwd >|{}", quote(file));
+            let trap = format!(
+                "[ \"$PWD\" = \"$__ce0\" ] || printf {} \"$PWD\" >|{}",
+                quote("builtin cd ${ZSH_VERSION:+-q} -- %q\n"),
+                quote(file)
+            );
             format!("__ce0=$PWD\ntrap {} EXIT\n{command}", quote(&trap))
         },
     )

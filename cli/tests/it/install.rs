@@ -42,19 +42,21 @@ fn installs_binary_and_keeps_existing_config() {
     assert_eq!(code, Some(success), "{text}");
     let config = format!("{xdg}/agents-hooks/config.yaml");
     assert!(
-        text.contains(&format!("已安装：{dir}/agents-hooks")),
+        text.contains(&format!("已安装：{dir}/guard-bash、{dir}/clean-bash")),
         "{text}"
     );
     assert!(text.contains(&format!("配置：{config}")), "{text}");
     assert!(
-        text.contains("注册命令：agents-hooks guard <claude|codex|antigravity>"),
+        text.contains("注册命令：guard-bash <claude|codex|antigravity>"),
         "{text}"
     );
-    let mode = fs::metadata(format!("{dir}/agents-hooks"))
-        .unwrap()
-        .permissions()
-        .mode();
-    assert_eq!(mode & 0o111, 0o111, "executable");
+    for name in ["guard-bash", "clean-bash"] {
+        let mode = fs::metadata(format!("{dir}/{name}"))
+            .unwrap()
+            .permissions()
+            .mode();
+        assert_eq!(mode & 0o111, 0o111, "{name} executable");
+    }
     assert_eq!(
         fs::read_to_string(&config).unwrap(),
         SHIPPED_YAML,
@@ -62,7 +64,7 @@ fn installs_binary_and_keeps_existing_config() {
     );
     assert_eq!(
         rewritten(&dir, &xdg).unwrap(),
-        "command 'agents-hooks' run 'ls'",
+        "command 'clean-bash' -- 'ls'",
         "relative program"
     );
     let quiet = SHIPPED_YAML.replace("log_level: warn", "log_level: off");
@@ -87,12 +89,38 @@ fn installs_to_xdg_by_default() {
     let (code, text) = install(&[], &envs).unwrap();
     assert_eq!(code, Some(zero), "{text}");
     assert!(
-        fs::metadata(format!("{home}/.local/bin/agents-hooks")).is_ok(),
+        fs::metadata(format!("{home}/.local/bin/clean-bash")).is_ok(),
         "bin"
     );
     assert!(
         fs::metadata(format!("{home}/.config/agents-hooks/config.yaml")).is_ok(),
         "config"
+    );
+}
+
+#[test]
+fn missing_clean_bash_fails() {
+    let one: i32 = 1;
+    let root = fresh("alone").unwrap();
+    let lone = format!("{root}/lone");
+    fs::create_dir_all(&lone).unwrap();
+    let exe = format!("{lone}/guard-bash");
+    let copied = fs::copy(env!("CARGO_BIN_EXE_guard-bash"), &exe).unwrap();
+    assert!(copied > 0, "copied");
+    let xdg = format!("{root}/xdg");
+    let out = spawn(
+        Command::new(&exe)
+            .args(["install", &format!("{root}/bin")])
+            .env("XDG_CONFIG_HOME", &xdg),
+        "",
+    )
+    .unwrap();
+    assert_eq!(out.status.code(), Some(one), "no clean-bash");
+    assert!(
+        String::from_utf8(out.stderr)
+            .unwrap()
+            .contains("clean-bash"),
+        "names missing file"
     );
 }
 
@@ -120,13 +148,15 @@ fn reports_each_failure() {
     fs::set_permissions(&locked, fs::Permissions::from_mode(0o755)).unwrap();
     assert_eq!(copy.0, failed, "read-only dir: {}", copy.1);
 
-    let busy = format!("{root}/busy");
-    fs::create_dir_all(format!("{busy}/agents-hooks/x")).unwrap();
-    assert_eq!(
-        install(&[&busy], &envs).unwrap().0,
-        failed,
-        "target is a directory"
-    );
+    for name in ["clean-bash", "guard-bash"] {
+        let busy = format!("{root}/busy-{name}");
+        fs::create_dir_all(format!("{busy}/{name}/x")).unwrap();
+        assert_eq!(
+            install(&[&busy], &envs).unwrap().0,
+            failed,
+            "{name} is a directory"
+        );
+    }
 
     let bin = format!("{root}/bin");
     let homeless = [("HOME", ""), ("XDG_CONFIG_HOME", "")];
@@ -160,8 +190,8 @@ fn reports_each_failure() {
 
 fn rewritten(dir: &str, xdg: &str) -> Outcome<String> {
     let out = spawn(
-        Command::new("agents-hooks")
-            .args(["guard", "codex"])
+        Command::new("guard-bash")
+            .args(["codex"])
             .env("PATH", dir)
             .env("XDG_CONFIG_HOME", xdg),
         &bash("ls"),

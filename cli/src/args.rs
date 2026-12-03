@@ -1,53 +1,54 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
-use clap::{Parser, Subcommand, ValueEnum};
-use hook::client::{Protocol, antigravity, claude, codex};
+use clap::{Parser, Subcommand};
 
-use crate::xdg::NAME;
+pub(crate) const CLEAN: &str = "clean-bash";
+
+pub(crate) const GUARD: &str = "guard-bash";
 
 #[derive(Subcommand)]
 pub(crate) enum Action {
-    Guard {
-        protocol: Name,
-    },
-    Install {
-        dir: Option<PathBuf>,
-    },
-    Run {
-        #[arg(allow_hyphen_values = true)]
-        command: String,
-        cwd_file: Option<String>,
-    },
+    Antigravity,
+    Claude,
+    Codex,
+    Install { dir: Option<PathBuf> },
 }
 
 #[derive(Parser)]
-#[command(name = NAME, version)]
-pub(crate) struct Args {
+#[command(name = CLEAN, version)]
+pub(crate) struct CleanArgs {
+    #[arg(allow_hyphen_values = true)]
+    command: String,
+    #[arg(long)]
+    config: Option<PathBuf>,
+    cwd_file: Option<String>,
+}
+
+impl CleanArgs {
+    pub(crate) fn config(&self) -> Option<&Path> {
+        self.config.as_deref()
+    }
+
+    pub(crate) fn cwd_file(&self) -> Option<&str> {
+        self.cwd_file.as_deref()
+    }
+
+    pub(crate) fn script(&self) -> &str {
+        &self.command
+    }
+}
+
+#[derive(Parser)]
+#[command(name = GUARD, version)]
+pub(crate) struct GuardArgs {
     #[command(subcommand)]
     action: Action,
     #[arg(long)]
     config: Option<PathBuf>,
 }
 
-impl Args {
+impl GuardArgs {
     pub(crate) fn into_parts(self) -> (Option<PathBuf>, Action) {
         (self.config, self.action)
-    }
-}
-
-#[derive(Clone, Copy, ValueEnum)]
-pub(crate) enum Name {
-    Antigravity,
-    Claude,
-    Codex,
-}
-
-impl Name {
-    pub(crate) fn client(self) -> &'static dyn Protocol {
-        match self {
-            Self::Antigravity => antigravity(),
-            Self::Claude => claude(),
-            Self::Codex => codex(),
-        }
     }
 }

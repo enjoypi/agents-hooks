@@ -1,9 +1,9 @@
 use std::env;
 use std::path::{Path, PathBuf};
 
-const CONFIG_FILE: &str = "config.yaml";
+const APP: &str = "agents-hooks";
 
-pub(crate) const NAME: &str = "agents-hooks";
+const CONFIG_FILE: &str = "config.yaml";
 
 const NO_HOME: &str = "HOME 未设置，无法确定默认路径";
 
@@ -19,7 +19,7 @@ pub(crate) fn config_dir() -> Result<PathBuf, String> {
         Some(path) => path,
         None => home()?.join(".config"),
     };
-    Ok(root.join(NAME))
+    Ok(root.join(APP))
 }
 
 pub(crate) fn config_file(dir: &Path) -> PathBuf {

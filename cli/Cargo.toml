@@ -10,8 +10,14 @@ bench = false
 doctest = false
 
 [[bin]]
-name = "agents-hooks"
-path = "src/main.rs"
+name = "guard-bash"
+path = "src/bin/guard-bash.rs"
+test = false
+bench = false
+
+[[bin]]
+name = "clean-bash"
+path = "src/bin/clean-bash.rs"
 test = false
 bench = false
 

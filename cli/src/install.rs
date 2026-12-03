@@ -6,9 +6,10 @@ use std::process::ExitCode;
 
 use hook::client::claude;
 
+use crate::args::{CLEAN, GUARD};
 use crate::emit;
 use crate::guard::{self, Invocation, Streams};
-use crate::xdg::{NAME, bin_dir, config_dir, config_file};
+use crate::xdg::{bin_dir, config_dir, config_file};
 
 const ALLOWED: &str = r#""permissionDecision":"allow""#;
 
@@ -20,7 +21,15 @@ const PROBE: &str = r#"{"tool_name":"Bash","tool_input":{"command":"true"}}"#;
 
 struct Placed {
     config: PathBuf,
-    target: PathBuf,
+    dir: PathBuf,
+}
+
+fn copy(source: &Path, target: &Path) -> Result<(), String> {
+    let staging = target.with_extension("tmp");
+    fs::copy(source, &staging)
+        .map(drop)
+        .map_err(|err| format!("{} -> {}: {err}", source.display(), staging.display()))?;
+    fs::rename(&staging, target).map_err(|err| describe(target, &err))
 }
 
 fn describe(path: &Path, err: &io::Error) -> String {
@@ -39,7 +48,7 @@ fn healthy() -> bool {
     let mut input = PROBE.as_bytes();
     let mut output = Vec::new();
     let streams = Streams::new(&mut input, &mut output);
-    let code = guard::guard(claude(), Invocation::new(NAME, None), streams);
+    let code = guard::guard(claude(), Invocation::new(GUARD, None), streams);
     let allowed = String::from_utf8_lossy(&output).contains(ALLOWED);
     (code, allowed) == (ExitCode::SUCCESS, true)
 }
@@ -47,10 +56,10 @@ fn healthy() -> bool {
 pub(crate) fn install(dir: Option<&Path>, stdout: &mut dyn Write) -> ExitCode {
     match place(dir) {
         Ok(placed) => {
+            let base = placed.dir.display();
             let written = writeln!(
                 stdout,
-                "已安装：{}\n配置：{}\n注册命令：{NAME} guard <claude|codex|antigravity>",
-                placed.target.display(),
+                "已安装：{base}/{GUARD}、{base}/{CLEAN}\n配置：{}\n注册命令：{GUARD} <claude|codex|antigravity>",
                 placed.config.display()
             );
             emit(0, &written)
@@ -66,12 +75,9 @@ fn place(chosen: Option<&Path>) -> Result<Placed, String> {
     };
     let settings = config_dir()?;
     fs::create_dir_all(&dir).map_err(|err| describe(&dir, &err))?;
-    let target = dir.join(NAME);
-    let staging = target.with_extension("tmp");
-    fs::copy(exe(), &staging)
-        .map(drop)
-        .map_err(|err| describe(&staging, &err))?;
-    fs::rename(&staging, &target).map_err(|err| describe(&target, &err))?;
+    let source = exe();
+    copy(&source.with_file_name(CLEAN), &dir.join(CLEAN))?;
+    copy(&source, &dir.join(GUARD))?;
     fs::create_dir_all(&settings).map_err(|err| describe(&settings, &err))?;
     let config = config_file(&settings);
     if !config.exists() {
@@ -80,5 +86,5 @@ fn place(chosen: Option<&Path>) -> Result<Placed, String> {
     if !healthy() {
         return Err(format!("{}: 自检未通过", config.display()));
     }
-    Ok(Placed { config, target })
+    Ok(Placed { config, dir })
 }

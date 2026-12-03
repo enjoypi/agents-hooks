@@ -1,9 +1,9 @@
 log_level: warn
 cwd_file_prefix: ce-cwd-
-run_error_code: 1
+error_code: 1
 shell:
   program: bash
-  args: [--noprofile, --norc, -c]
+  args: [--noprofile, --norc, -c, --]
 env:
   allow:
     - PATH

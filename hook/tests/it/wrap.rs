@@ -33,7 +33,7 @@ fn inner_script_writes_logical_cwd_only_when_changed() {
     assert_eq!(bash(&moved, &dir).unwrap(), Some(three), "exit code kept");
     assert_eq!(
         fs::read_to_string(&file).unwrap(),
-        format!("{link}\n"),
+        format!("builtin cd ${{ZSH_VERSION:+-q}} -- {link}\n"),
         "logical cwd"
     );
     fs::remove_file(&file).unwrap();

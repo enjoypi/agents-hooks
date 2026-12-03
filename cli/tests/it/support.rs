@@ -4,7 +4,7 @@ use std::fs;
 use std::io::{self, Read, Write};
 use std::process::{Command, ExitCode, Output, Stdio};
 
-use cli::run as run_cli;
+use cli::{clean_bash, guard_bash};
 use serde_json::{Value, from_str, json};
 
 pub(crate) const SHIPPED: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/config.yaml");
@@ -31,17 +31,34 @@ impl Write for Broken {
 
 pub(crate) type Outcome<T> = Result<T, Box<dyn Error>>;
 
+fn argv(program: &str, args: &[&str]) -> Vec<OsString> {
+    let mut full = vec![OsString::from(program)];
+    full.extend(args.iter().map(OsString::from));
+    full
+}
+
 pub(crate) fn bash(command: &str) -> String {
     json!({"tool_name": "Bash", "tool_input": {"command": command}}).to_string()
 }
 
 pub(crate) fn binary(args: &[&str], stdin: &str, envs: &[(&str, &str)]) -> Outcome<Output> {
     spawn(
-        Command::new(env!("CARGO_BIN_EXE_agents-hooks"))
+        Command::new(env!("CARGO_BIN_EXE_guard-bash"))
             .args(args)
             .envs(envs.iter().copied()),
         stdin,
     )
+}
+
+pub(crate) fn clean(args: &[&str], stdin: &str) -> Outcome<Output> {
+    spawn(
+        Command::new(env!("CARGO_BIN_EXE_clean-bash")).args(args),
+        stdin,
+    )
+}
+
+pub(crate) fn clean_code(args: &[&str]) -> ExitCode {
+    clean_bash(argv("clean-bash", args))
 }
 
 pub(crate) fn config(name: &str, body: &str) -> Outcome<String> {
@@ -62,13 +79,11 @@ pub(crate) fn json(text: &str) -> Outcome<Value> {
 }
 
 pub(crate) fn run(args: &[&str], stdin: &mut dyn Read, stdout: &mut dyn Write) -> ExitCode {
-    let mut full = vec![OsString::from("agents-hooks")];
-    full.extend(args.iter().map(OsString::from));
-    run_cli(full, stdin, stdout)
+    guard_bash(argv("guard-bash", args), stdin, stdout)
 }
 
 pub(crate) fn shipped_guard(protocol: &str, stdin: &str) -> Outcome<(ExitCode, String)> {
-    guard(&["--config", SHIPPED, "guard", protocol], stdin)
+    guard(&["--config", SHIPPED, protocol], stdin)
 }
 
 pub(crate) fn spawn(command: &mut Command, stdin: &str) -> Outcome<Output> {

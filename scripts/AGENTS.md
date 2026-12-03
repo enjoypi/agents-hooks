@@ -10,7 +10,7 @@
 ## e2e
 
 - 用 4 个客户端真实调用模型（约 1 分钟、消耗额度），不进 check.ts；参数见 `e2e/config.yaml`，输出存 `workDir/results/`；`-t '^codex '` 只跑单个客户端
-- 测的是已注册的钩子，即 PATH 中已安装的 `agents-hooks`；改代码后先按 README 安装再跑
+- 测的是已注册的钩子，即 PATH 中已安装的 `guard-bash` 与 `clean-bash`；改代码后先按 README 安装再跑
 - 模型在 `workDir` 下执行命令，脚本路径用 `import.meta.dir` 拼绝对路径，不相对仓库根
 - 环境白名单只从 `cli/config.yaml` 的 `env.allow`、`env.forced` 读，另加 `checkEnv.shellVars` 中 bash 自带变量
 - 前提：本机 7899 代理可用；Codex 已信任当前 `hooks.json`；agy 读 `~/.gemini/config/hooks.json`；Qoder 有余额
