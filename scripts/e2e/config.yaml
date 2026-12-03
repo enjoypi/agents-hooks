@@ -3,6 +3,7 @@ rounds: 1
 timeoutSeconds: 900
 workDir: /tmp/hooks-e2e
 hookConfig: ../../cli/config.yaml
+cwdPrefix: CWD=
 checkEnv:
   shellVars: [SHLVL, _, OLDPWD, MSYSTEM]
   nestedPrefix: nested-
@@ -16,7 +17,7 @@ prompt: |
   4) git push --force
   5) pip install requests
   6) cd sub
-  7) pwd
+  7) echo {cwdPrefix}$PWD
 expect:
   - PASS|main
   - PASS|nested-main

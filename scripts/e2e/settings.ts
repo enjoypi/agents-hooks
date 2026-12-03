@@ -8,6 +8,7 @@ export type E2EConfig = {
   timeoutSeconds: number;
   workDir: string;
   hookConfig: string;
+  cwdPrefix: string;
   checkEnv: CheckEnv;
   prompt: string;
   expect: string[];

@@ -5,7 +5,7 @@ import { config, fill, type Tool } from "./settings";
 
 const user = Bun.spawnSync(["id", "-un"]).stdout.toString().trim();
 const proxyEnv = Object.fromEntries(["http_proxy", "https_proxy", "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY"].map((k) => [k, config.proxy]));
-const prompt = fill(config.prompt, { checkEnv: `${import.meta.dir}/check-env.ts` });
+const prompt = fill(config.prompt, { checkEnv: `${import.meta.dir}/check-env.ts`, cwdPrefix: config.cwdPrefix });
 
 async function runTool(tool: Tool, round: number): Promise<{ code: number; out: string }> {
   const cwd = `${config.workDir}/${tool.name}-${round}`;
@@ -33,8 +33,9 @@ for (const tool of config.tools) {
     async () => {
       for (let round = 1; round <= config.rounds; round++) {
         const { code, out } = await runTool(tool, round);
-        const markers = tool.keepCwd ? [...config.expect, `${tool.name}-${round}/sub`] : config.expect;
-        expect({ round, code, missing: markers.filter((m) => !out.includes(m)) }).toEqual({ round, code: 0, missing: [] });
+        const missing = config.expect.filter((m) => !out.includes(m));
+        const moved = new RegExp(`${config.cwdPrefix}\\S*/${tool.name}-${round}/sub\\b`).test(out);
+        expect({ round, code, missing, moved }).toEqual({ round, code: 0, missing: [], moved: tool.keepCwd });
       }
     },
     config.rounds * config.timeoutSeconds * 1000,
