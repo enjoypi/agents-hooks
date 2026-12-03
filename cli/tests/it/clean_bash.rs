@@ -1,8 +1,8 @@
 use std::fs;
-use std::process::{Command, ExitCode};
+use std::process::Command;
 
 use crate::support::{
-    Outcome, SHIPPED, SHIPPED_YAML, bash, binary, clean, clean_code, config, json, spawn,
+    Outcome, SHIPPED, SHIPPED_YAML, bash, binary, clean, clean_with, json, spawn, xdg,
 };
 
 type Finished = (Option<i32>, String);
@@ -11,12 +11,12 @@ type Finished = (Option<i32>, String);
 fn clean_env_and_exit_code() {
     let out = spawn(
         Command::new(env!("CARGO_BIN_EXE_clean-bash"))
-            .args([
-                "--config",
-                SHIPPED,
-                "printf %s \"$LANG|${SECRET-unset}|$HOME\"; exit 7",
-            ])
-            .envs([("SECRET", "x"), ("LANG", "en_US.UTF-8"), ("HOME", "/h")]),
+            .arg("printf %s \"$LANG|${SECRET-unset}|$HOME\"; exit 7")
+            .envs([("SECRET", "x"), ("LANG", "en_US.UTF-8"), ("HOME", "/h")])
+            .env(
+                "XDG_CONFIG_HOME",
+                xdg("clean-shipped", SHIPPED_YAML).unwrap(),
+            ),
         "",
     )
     .unwrap();
@@ -31,20 +31,20 @@ fn clean_env_and_exit_code() {
 
 #[test]
 fn failures_exit_one() {
-    let one = ExitCode::from(1);
-    let code: i32 = 1;
+    let code_one: i32 = 1;
+    let one = Some(code_one);
     let yaml = SHIPPED_YAML.replace("program: bash", "program: /nonexistent/bash");
-    let missing = config("no-shell.yaml", &yaml).unwrap();
-    let absent = clean_code(&["--config", "/nonexistent/config.yaml", "ls"]);
-    assert_eq!(absent, one, "config");
-    assert_eq!(clean_code(&["--config", SHIPPED, " "]), one, "empty");
-    let exec = clean(&["--config", &missing, "-n"], "").unwrap();
-    assert_eq!(exec.status.code(), Some(code), "exec");
+    let no_shell = xdg("clean-no-shell", &yaml).unwrap();
+    let absent = format!("{}/clean-absent", env!("CARGO_TARGET_TMPDIR"));
+    let code = |dir: &str| clean_with(dir, &["ls"], "").unwrap().status.code();
+    assert_eq!(code(&absent), one, "config");
+    assert_eq!(code(&no_shell), one, "exec");
+    assert_eq!(clean(&[" "], "").unwrap().status.code(), one, "empty");
 }
 
 #[test]
 fn hyphen_command_runs_in_bash() {
-    let out = clean(&["--config", SHIPPED, "--", "--version"], "").unwrap();
+    let out = clean(&["--version"], "").unwrap();
     let missing: i32 = 127;
     assert_eq!(out.status.code(), Some(missing), "not a flag");
     assert_eq!(String::from_utf8(out.stdout).unwrap(), "", "no version");
@@ -102,6 +102,6 @@ fn stdin_is_null_and_redirects_work() {
 }
 
 fn stdout(command: &str) -> Outcome<String> {
-    let out = clean(&["--config", SHIPPED, "--", command], "leak")?;
+    let out = clean(&[command], "leak")?;
     Ok(String::from_utf8(out.stdout)?)
 }

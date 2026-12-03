@@ -15,8 +15,10 @@ use std::process::ExitCode;
 use clap::{Error, Parser as _};
 use hook::client::{antigravity, claude, codex};
 
-use crate::args::{Action, CleanArgs, GuardArgs};
+use crate::args::{Action, CLEAN, GuardArgs};
 use crate::guard::{Invocation, Streams};
+
+const USAGE: u8 = 2;
 
 #[expect(clippy::expect_used, reason = "clap exit codes are 0 or 2")]
 fn clap_code(err: &Error) -> u8 {
@@ -25,9 +27,19 @@ fn clap_code(err: &Error) -> u8 {
 
 #[must_use = "exit code"]
 pub fn clean_bash(args: Vec<OsString>) -> ExitCode {
-    match CleanArgs::try_parse_from(args) {
-        Ok(parsed) => shell::run(parsed.config(), parsed.script(), parsed.cwd_file()),
-        Err(err) => rejected(&err),
+    let collected: Result<Vec<String>, OsString> = args
+        .into_iter()
+        .skip(1)
+        .map(OsString::into_string)
+        .collect();
+    let mut texts = collected.unwrap_or_default().into_iter();
+    let (command, file, extra) = (texts.next(), texts.next(), texts.next());
+    match (command, extra) {
+        (Some(script), None) => shell::run(&script, file.as_deref()),
+        _ => emit(
+            USAGE,
+            &writeln!(io::stderr().lock(), "用法：{CLEAN} <命令> [cwd 文件]"),
+        ),
     }
 }
 

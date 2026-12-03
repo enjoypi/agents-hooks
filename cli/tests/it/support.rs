@@ -51,14 +51,20 @@ pub(crate) fn binary(args: &[&str], stdin: &str, envs: &[(&str, &str)]) -> Outco
 }
 
 pub(crate) fn clean(args: &[&str], stdin: &str) -> Outcome<Output> {
-    spawn(
-        Command::new(env!("CARGO_BIN_EXE_clean-bash")).args(args),
-        stdin,
-    )
+    clean_with(&xdg("clean-shipped", SHIPPED_YAML)?, args, stdin)
 }
 
 pub(crate) fn clean_code(args: &[&str]) -> ExitCode {
     clean_bash(argv("clean-bash", args))
+}
+
+pub(crate) fn clean_with(xdg: &str, args: &[&str], stdin: &str) -> Outcome<Output> {
+    spawn(
+        Command::new(env!("CARGO_BIN_EXE_clean-bash"))
+            .args(args)
+            .env("XDG_CONFIG_HOME", xdg),
+        stdin,
+    )
 }
 
 pub(crate) fn config(name: &str, body: &str) -> Outcome<String> {
@@ -98,4 +104,11 @@ pub(crate) fn spawn(command: &mut Command, stdin: &str) -> Outcome<Output> {
         .ok_or("no stdin")?
         .write_all(stdin.as_bytes())?;
     Ok(child.wait_with_output()?)
+}
+
+pub(crate) fn xdg(name: &str, yaml: &str) -> Outcome<String> {
+    let root = format!("{}/{name}", env!("CARGO_TARGET_TMPDIR"));
+    fs::create_dir_all(format!("{root}/agents-hooks"))?;
+    fs::write(format!("{root}/agents-hooks/config.yaml"), yaml)?;
+    Ok(root)
 }

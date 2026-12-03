@@ -11,7 +11,7 @@
 - `env.allow` 不放 secrets：同用户进程可用 `ps -E` 读进程环境
 - `${...}` 环境变量展开尚未实现，引入首个 secret 时在 `config::load` 实现
 - 两个 bin 共用 lib：`guard-bash`（钩子与 install）、`clean-bash`（干净执行）；配置目录名仍为 `agents-hooks`
-- 路径一律原样转发：改写命令的程序路径取 guard-bash 的 argv[0] 同目录的 `clean-bash`（不含 `/` 时只写名字），显式 `--config` 原样转发，未显式不转发，clean-bash 自行按 XDG 解析；不 canonicalize，否则经 PATH 注册时改写命令会变成绝对路径
+- 路径一律原样转发：改写命令的程序路径取 guard-bash 的 argv[0] 同目录的 `clean-bash`（不含 `/` 时只写名字）；clean-bash 不收 `--config`，始终按 XDG 解析；不 canonicalize，否则经 PATH 注册时改写命令会变成绝对路径
 - 默认路径只在 `xdg.rs` 解析，只读 `HOME`、`XDG_CONFIG_HOME` 环境变量，不用 `env::home_dir`（getpwuid 兜底使失败分支无法测试）；XDG 目录名在加载配置前就要用，是“默认值从配置读取”的例外
 - argv[0] 须在 `try_parse_from` 前取：空 args 时 clap 先报错，取空串的分支才可测
 - 报错文本（`guard.rs`、`shell.rs` 中的中文常量）与协议字段名不进配置：配置加载失败时也要用，是“业务字符串从配置读取”的例外
@@ -32,7 +32,8 @@
 ## clean-bash
 
 - 不初始化日志：exec 后它的 stderr 即命令的 stderr
-- 改写命令在命令前加 `--`，`shell.args` 也以 `--` 结尾：否则 `-` 开头的命令被 clap 或 bash 当作选项
+- clean-bash 不用 clap、没有任何选项，改写命令无需 `--`；`shell.args` 以 `--` 结尾，否则 `-` 开头的命令被 bash 当作选项
+- clean-bash 的测试经子进程并设 `XDG_CONFIG_HOME` 指向写好配置的临时目录（`support::xdg`）
 - stdin 置空：Claude Code 见命令含 `<` 即不加 `< /dev/null`，继承的 socket 永不 EOF，不带路径的 `rg` 等永久挂起；改写命令已不含 `<`，置空仍防命令自身含 `<` 的情形；接入新客户端时先确认其 shell 工具不向命令写 stdin，否则数据会被静默丢弃
 - exec 成功后进程被替换、不写 profraw；exec 失败路径只在子进程里测：std 的 exec 会临时替换进程 `environ`，in-process 调用会让并行测试的 spawn 偶发 EFAULT（Bad address）
 

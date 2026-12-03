@@ -86,7 +86,7 @@ checksum = "e0921b3876b3a1df8a1c9f912e7f94342458022c2e84288015893d83c4d62a79"
 
 [[package]]
 name = "cli"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "clap",
  "hook",
@@ -145,7 +145,7 @@ checksum = "2304e00983f87ffb38b55b444b5e3b60a884b5d30c0fca7d82fe33449bbe55ea"
 
 [[package]]
 name = "hook"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "regex",
  "serde",

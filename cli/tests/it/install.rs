@@ -64,7 +64,7 @@ fn installs_binary_and_keeps_existing_config() {
     );
     assert_eq!(
         rewritten(&dir, &xdg).unwrap(),
-        "command 'clean-bash' -- 'ls'",
+        "command 'clean-bash' 'ls'",
         "relative program"
     );
     let quiet = SHIPPED_YAML.replace("log_level: warn", "log_level: off");

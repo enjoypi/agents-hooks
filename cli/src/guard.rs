@@ -102,10 +102,8 @@ fn read(stdin: &mut dyn Read) -> Result<Vec<u8>, String> {
 }
 
 fn runner(settings: &Settings, invocation: Invocation<'_>) -> Runner {
-    let forwarded = invocation.config.map(|path| path.display().to_string());
     Runner::new(
         &clean_program(invocation.program),
-        forwarded.as_deref(),
         cwd_file(settings.cwd_file_prefix()),
     )
 }

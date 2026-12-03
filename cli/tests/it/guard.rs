@@ -50,9 +50,7 @@ fn claude_passes_other_tools_silently() {
 fn claude_rewrites_with_cwd_file() {
     let command = command_of(&shipped_guard("claude", &bash("ls")).unwrap().1).unwrap();
     assert!(
-        command.starts_with(&format!(
-            "__ce() {{ command 'clean-bash' --config '{SHIPPED}' -- 'ls' '"
-        )),
+        command.starts_with("__ce() { command 'clean-bash' 'ls' '"),
         "{command}"
     );
     assert!(command.contains("/ce-cwd-"), "{command}");
@@ -64,7 +62,7 @@ fn clean_bash_sits_beside_guard_bash() {
     let dir = env!("CARGO_BIN_EXE_guard-bash").trim_end_matches("guard-bash");
     assert_eq!(
         command_of(&String::from_utf8(out.stdout).unwrap()).unwrap(),
-        format!("command '{dir}clean-bash' --config '{SHIPPED}' -- 'ls'"),
+        format!("command '{dir}clean-bash' 'ls'"),
         "sibling"
     );
 }

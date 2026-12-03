@@ -1,8 +1,10 @@
+use std::ffi::OsString;
+use std::os::unix::ffi::OsStringExt as _;
 use std::process::ExitCode;
 
 use cli::{clean_bash, guard_bash};
 
-use crate::support::{binary, clean, clean_code, guard};
+use crate::support::{binary, clean_code, guard};
 
 #[test]
 fn help_and_bad_args_follow_clap_codes() {
@@ -11,9 +13,11 @@ fn help_and_bad_args_follow_clap_codes() {
     for args in [&["--bogus"][..], &[], &["bogus"], &["run", "ls"]] {
         assert_eq!(guard(args, "").unwrap().0, bad, "guard {args:?}");
     }
-    for args in [&[][..], &["--config"], &["ls", "f", "extra"]] {
+    for args in [&[][..], &["ls", "f", "extra"]] {
         assert_eq!(clean_code(args), bad, "clean {args:?}");
     }
+    let invalid = vec![OsString::from("clean-bash"), OsString::from_vec(vec![0xff])];
+    assert_eq!(clean_bash(invalid), bad, "clean non-UTF-8");
     let empty = guard_bash(Vec::new(), &mut &b""[..], &mut Vec::new());
     assert_eq!(empty, bad, "guard no argv0");
     let none = clean_bash(Vec::new());
@@ -30,12 +34,6 @@ fn version_prints_package_version() {
             String::from_utf8(out.stdout).unwrap(),
             format!("guard-bash {version}\n"),
             "guard {flag}"
-        );
-        let other = clean(&[flag], "").unwrap();
-        assert_eq!(
-            String::from_utf8(other.stdout).unwrap(),
-            format!("clean-bash {version}\n"),
-            "clean {flag}"
         );
     }
 }

@@ -20,7 +20,7 @@ fn claude_rewrites_with_cwd_file() {
     .unwrap();
     assert_eq!(
         command,
-        "__ce() { command '/r/clean-bash' --config '/c/config.yaml' -- 'git status' '/t/x y'; \
+        "__ce() { command '/r/clean-bash' 'git status' '/t/x y'; \
          set -- \"$?\"; if [ -s '/t/x y' ]; then . '/t/x y'; command rm -f '/t/x y'; fi; \
          unset -f __ce; return \"$1\"; }; __ce",
         "outer"
@@ -32,14 +32,14 @@ fn claude_rewrites_with_cwd_file() {
 fn codex_rewrites_without_cwd_file() {
     assert_eq!(
         updated(run(codex(), bash("ls"), &[]).unwrap().as_ref()).unwrap(),
-        "command '/r/clean-bash' --config '/c/config.yaml' -- 'ls'",
+        "command '/r/clean-bash' 'ls'",
         "no cwd file"
     );
 }
 
 #[test]
 fn default_config_is_not_forwarded() {
-    let wrapper = Runner::new("/r/clean-bash", None, "/t/x y".to_owned());
+    let wrapper = Runner::new("/r/clean-bash", "/t/x y".to_owned());
     let protocol = codex();
     let out = decide(
         protocol.parse(bash("ls")),
@@ -49,7 +49,7 @@ fn default_config_is_not_forwarded() {
     .unwrap_or_default();
     assert_eq!(
         updated(Some(&parsed(&out).unwrap())).unwrap(),
-        "command '/r/clean-bash' -- 'ls'",
+        "command '/r/clean-bash' 'ls'",
         "no config"
     );
 }
@@ -140,7 +140,7 @@ fn run(protocol: &dyn Protocol, payload: Value, patterns: &[&str]) -> Outcome<Op
 }
 
 fn runner() -> Runner {
-    Runner::new("/r/clean-bash", Some("/c/config.yaml"), "/t/x y".to_owned())
+    Runner::new("/r/clean-bash", "/t/x y".to_owned())
 }
 
 #[test]

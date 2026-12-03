@@ -33,7 +33,7 @@ cargo +stable build --release --locked
 
 ## 配置
 
-YAML 文件，各项均必填，不允许其他字段。示例见 `cli/config.yaml`。未传 `--config` 时读取 `$XDG_CONFIG_HOME/agents-hooks/config.yaml`；`XDG_CONFIG_HOME` 未设置或非绝对路径时用 `~/.config`。guard-bash 改写的命令只在显式传入时原样转发 `--config`。
+YAML 文件，各项均必填，不允许其他字段。示例见 `cli/config.yaml`。默认路径为 `$XDG_CONFIG_HOME/agents-hooks/config.yaml`；`XDG_CONFIG_HOME` 未设置或非绝对路径时用 `~/.config`。guard-bash 可用 `--config` 指定，clean-bash 始终读默认路径。
 
 | 项 | 说明 |
 |---|---|
@@ -156,13 +156,14 @@ hooks = true
 ```sh
 guard-bash [--config <路径>] <claude|codex|antigravity>
 guard-bash install [目录]
-clean-bash [--config <路径>] [--] <命令> [cwd 文件]
+clean-bash <命令> [cwd 文件]
 ```
 
 - guard-bash：从 stdin 读取钩子输入，向 stdout 写出决定
 - clean-bash：由 guard-bash 改写后的命令调用，一般不手动执行
-- 帮助：`--help`；版本：`--version`
-- 改写命令中的程序路径与 `--config` 均按调用时的写法原样转发：guard-bash 以含 `/` 的路径调用时取同目录的 `clean-bash`，否则按 PATH 查找；注册为 `guard-bash <协议>` 时须 `~/.local/bin` 在客户端与会话的 PATH 中；含 `/` 的相对路径在会话 `cd` 后失效，应改用程序名或绝对路径
+- 帮助：`guard-bash --help`；版本：`guard-bash --version`
+- clean-bash 没有选项，`-` 开头的命令也原样执行；参数不符时退出 2
+- 改写命令中的程序路径按调用时的写法原样转发：guard-bash 以含 `/` 的路径调用时取同目录的 `clean-bash`，否则按 PATH 查找；注册为 `guard-bash <协议>` 时须 `~/.local/bin` 在客户端与会话的 PATH 中；含 `/` 的相对路径在会话 `cd` 后失效，应改用程序名或绝对路径
 
 ## 退出码
 

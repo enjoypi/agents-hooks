@@ -1,7 +1,6 @@
 use std::env;
 use std::io::{self, Write as _};
 use std::os::unix::process::CommandExt as _;
-use std::path::Path;
 use std::process::{Command, ExitCode, Stdio};
 
 use hook::wrap::inner_script;
@@ -33,8 +32,8 @@ fn launch(settings: &Settings, command: &str, cwd_file: Option<&str>) -> (u8, St
     (code, format!("{}: {err}", shell.program()))
 }
 
-pub(crate) fn run(config: Option<&Path>, command: &str, cwd_file: Option<&str>) -> ExitCode {
-    let (code, message) = config::load(config).map_or_else(
+pub(crate) fn run(command: &str, cwd_file: Option<&str>) -> ExitCode {
+    let (code, message) = config::load(None).map_or_else(
         |err| (UNAVAILABLE, err),
         |settings| launch(&settings, command, cwd_file),
     );
