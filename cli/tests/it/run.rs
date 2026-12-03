@@ -76,3 +76,27 @@ fn outer_shells_follow_cd() {
         assert_eq!(stayed, (Some(zero), format!("{dir}\n")), "{shell} stay");
     }
 }
+
+#[test]
+fn stdin_is_null_and_redirects_work() {
+    let dir = format!("{}/stdin", env!("CARGO_TARGET_TMPDIR"));
+    fs::create_dir_all(&dir).unwrap();
+    fs::write(format!("{dir}/f"), "x").unwrap();
+    let redirect = format!("cat < {dir}/f");
+    let cases = [
+        ("echo a | tr a b", "b\n"),
+        (redirect.as_str(), "x"),
+        ("cat <<E\nhd\nE", "hd\n"),
+        ("cat <<< hs", "hs\n"),
+        ("cat <(echo ps)", "ps\n"),
+        ("cat; read v; echo rc=$?", "rc=1\n"),
+    ];
+    for (command, expected) in cases {
+        assert_eq!(stdout(command).unwrap(), expected, "{command}");
+    }
+}
+
+fn stdout(command: &str) -> Outcome<String> {
+    let out = binary(&["--config", SHIPPED, "run", command], "leak", &[])?;
+    Ok(String::from_utf8(out.stdout)?)
+}

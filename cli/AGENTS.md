@@ -31,6 +31,7 @@
 ## run
 
 - 不初始化日志：exec 后它的 stderr 即命令的 stderr
+- stdin 置空：Claude Code 见命令含 `<` 即不加 `< /dev/null`，而改写命令必含 `<`（读 cwd 文件），继承的 socket 永不 EOF，不带路径的 `rg` 等永久挂起；接入新客户端时先确认其 shell 工具不向命令写 stdin，否则数据会被静默丢弃
 - exec 成功后进程被替换、不写 profraw；exec 失败路径只在子进程里测：std 的 exec 会临时替换进程 `environ`，in-process 调用会让并行测试的 spawn 偶发 EFAULT（Bad address）
 
 ## install

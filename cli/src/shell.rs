@@ -2,7 +2,7 @@ use std::env;
 use std::io::{self, Write as _};
 use std::os::unix::process::CommandExt as _;
 use std::path::Path;
-use std::process::{Command, ExitCode};
+use std::process::{Command, ExitCode, Stdio};
 
 use hook::wrap::inner_script;
 
@@ -21,6 +21,7 @@ fn launch(settings: &Settings, command: &str, cwd_file: Option<&str>) -> (u8, St
     let err = Command::new(shell.program())
         .args(shell.args())
         .arg(inner_script(command, cwd_file))
+        .stdin(Stdio::null())
         .env_clear()
         .envs(vars.forced())
         .envs(
