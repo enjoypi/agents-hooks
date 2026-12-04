@@ -15,7 +15,7 @@
 - 环境检查覆盖命令链尾（脚本放在 `;` 链最后，防链尾逃逸）与 subagent；客户端不支持 subagent 时把其 `subagent` 设为 false
 - 环境白名单只从 `cli/config.yaml` 的 `env.allow`、`env.forced` 读，另加 `checkEnv.shellVars` 中 bash 自带变量
 - 前提：本机 7899 代理可用；Codex 已信任当前 `hooks.json`；agy 读 `~/.gemini/config/hooks.json`；Qoder 有余额
-- 干净环境无 `USER` 时 `claude` 认证失败，故用 `id -un` 显式传入 `USER`、`LOGNAME`（无 `USER` 时 Bun 的 `os.userInfo()` 返回 `unknown`）
+- `env.allow` 须含 `USER`、`LOGNAME`：macOS 上无 `USER` 时 `claude` 读不到钥匙串凭证而认证失败，Bun 的 `os.userInfo()` 返回 `unknown`；e2e 仍用 `id -un` 显式传入，防调用方环境缺失
 
 ## check.ts
 

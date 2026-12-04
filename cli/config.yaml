@@ -9,6 +9,8 @@ env:
     - PATH
     - PWD
     - HOME
+    - USER
+    - LOGNAME
     - TMPDIR
     - XDG_CACHE_HOME
     - XDG_CONFIG_HOME

@@ -50,6 +50,22 @@ fn hyphen_command_runs_in_bash() {
     assert_eq!(String::from_utf8(out.stdout).unwrap(), "", "no version");
 }
 
+#[test]
+fn keeps_user_identity() {
+    let out = spawn(
+        Command::new(env!("CARGO_BIN_EXE_clean-bash"))
+            .arg("printf %s \"$USER|$LOGNAME\"")
+            .envs([("USER", "u"), ("LOGNAME", "l")])
+            .env(
+                "XDG_CONFIG_HOME",
+                xdg("clean-shipped", SHIPPED_YAML).unwrap(),
+            ),
+        "",
+    )
+    .unwrap();
+    assert_eq!(String::from_utf8(out.stdout).unwrap(), "u|l", "identity");
+}
+
 fn outer(shell: &str, dir: &str, command: &str) -> Outcome<Finished> {
     let out = binary(&["--config", SHIPPED, "claude"], &bash(command), &[])?;
     let rewritten = json(&String::from_utf8(out.stdout)?)?
