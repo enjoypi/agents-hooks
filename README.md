@@ -161,7 +161,7 @@ clean-bash <命令> [cwd 文件]
 
 - guard-bash：从 stdin 读取钩子输入，向 stdout 写出决定
 - clean-bash：由 guard-bash 改写后的命令调用，一般不手动执行
-- 帮助：`guard-bash --help`；版本：`guard-bash --version`、`CLEAN_BASH_VERSION=1 clean-bash`（设置该变量即打印版本并退出 0，不读配置、不执行命令）
+- 帮助：`guard-bash --help`；版本：`guard-bash --version`、`CLEAN_BASH_VERSION=1 clean-bash`（不读配置、不执行命令，退出码见“退出码”）
 - clean-bash 没有选项，`-` 开头的命令也原样执行；参数不符时退出 2
 - 改写命令中的程序路径按调用时的写法原样转发：guard-bash 以含 `/` 的路径调用时取同目录的 `clean-bash`，否则按 PATH 查找；注册为 `guard-bash <协议>` 时须 `~/.local/bin` 在客户端与会话的 PATH 中；含 `/` 的相对路径在会话 `cd` 后失效，应改用程序名或绝对路径
 
@@ -172,6 +172,7 @@ clean-bash <命令> [cwd 文件]
 | guard-bash 完成（含配置错误、输入非法，均输出拒绝） | 0 | 决定写 stdout |
 | 命令行参数错误 | 2 | 错误写 stderr |
 | guard-bash 输出写出失败 | 1 | — |
+| clean-bash 设置了 CLEAN_BASH_VERSION | 0 | 版本写 stdout |
 | clean-bash 配置错误（含未设置 HOME） | 1 | 原因写 stderr |
 | clean-bash 命令为空、shell 无法启动 | `error_code` | 原因写 stderr |
 | clean-bash 成功启动 shell | 命令自身的退出码 | — |
