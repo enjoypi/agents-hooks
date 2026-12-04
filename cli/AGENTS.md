@@ -33,7 +33,7 @@
 
 - 不初始化日志：exec 后它的 stderr 即命令的 stderr
 - clean-bash 不用 clap、没有任何选项，改写命令无需 `--`；`shell.args` 以 `--` 结尾，否则 `-` 开头的命令被 bash 当作选项
-- clean-bash 的测试经子进程并设 `XDG_CONFIG_HOME` 指向写好配置的临时目录（`support::xdg`）
+- clean-bash 的测试（含经外层 shell 间接调用）须设 `XDG_CONFIG_HOME` 指向 `support::xdg` 写好的目录：本机有真实配置会掩盖问题，CI 上没有；`support::xdg` 先写临时文件再 rename，并行用例同时写不会读到半截；本地用 `XDG_CONFIG_HOME=/tmp/empty-xdg bun scripts/check.ts` 模拟
 - stdin 置空：Claude Code 见命令含 `<` 即不加 `< /dev/null`，继承的 socket 永不 EOF，不带路径的 `rg` 等永久挂起；改写命令已不含 `<`，置空仍防命令自身含 `<` 的情形；接入新客户端时先确认其 shell 工具不向命令写 stdin，否则数据会被静默丢弃
 - exec 成功后进程被替换、不写 profraw；exec 失败路径只在子进程里测：std 的 exec 会临时替换进程 `environ`，in-process 调用会让并行测试的 spawn 偶发 EFAULT（Bad address）
 

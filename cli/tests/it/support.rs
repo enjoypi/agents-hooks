@@ -1,8 +1,9 @@
 use core::error::Error;
 use std::ffi::OsString;
 use std::fs;
-use std::io::{self, Read, Write};
-use std::process::{Command, ExitCode, Output, Stdio};
+use std::io::{self, ErrorKind, Read, Write};
+use std::process::{Child, Command, ExitCode, Output, Stdio};
+use std::thread;
 
 use cli::{clean_bash, guard_bash};
 use serde_json::{Value, from_str, json};
@@ -59,12 +60,20 @@ pub(crate) fn clean_code(args: &[&str]) -> ExitCode {
 }
 
 pub(crate) fn clean_with(xdg: &str, args: &[&str], stdin: &str) -> Outcome<Output> {
-    spawn(
+    let mut child = piped(
         Command::new(env!("CARGO_BIN_EXE_clean-bash"))
             .args(args)
             .env("XDG_CONFIG_HOME", xdg),
-        stdin,
-    )
+    )?;
+    let written = child
+        .stdin
+        .take()
+        .ok_or("no stdin")?
+        .write_all(stdin.as_bytes());
+    match written {
+        Err(err) if err.kind() != ErrorKind::BrokenPipe => Err(err.into()),
+        _ => Ok(child.wait_with_output()?),
+    }
 }
 
 pub(crate) fn config(name: &str, body: &str) -> Outcome<String> {
@@ -84,6 +93,14 @@ pub(crate) fn json(text: &str) -> Outcome<Value> {
     Ok(from_str(text)?)
 }
 
+fn piped(command: &mut Command) -> io::Result<Child> {
+    command
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+}
+
 pub(crate) fn run(args: &[&str], stdin: &mut dyn Read, stdout: &mut dyn Write) -> ExitCode {
     guard_bash(argv("guard-bash", args), stdin, stdout)
 }
@@ -93,11 +110,7 @@ pub(crate) fn shipped_guard(protocol: &str, stdin: &str) -> Outcome<(ExitCode, S
 }
 
 pub(crate) fn spawn(command: &mut Command, stdin: &str) -> Outcome<Output> {
-    let mut child = command
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()?;
+    let mut child = piped(command)?;
     child
         .stdin
         .take()
@@ -108,7 +121,10 @@ pub(crate) fn spawn(command: &mut Command, stdin: &str) -> Outcome<Output> {
 
 pub(crate) fn xdg(name: &str, yaml: &str) -> Outcome<String> {
     let root = format!("{}/{name}", env!("CARGO_TARGET_TMPDIR"));
-    fs::create_dir_all(format!("{root}/agents-hooks"))?;
-    fs::write(format!("{root}/agents-hooks/config.yaml"), yaml)?;
+    let dir = format!("{root}/agents-hooks");
+    fs::create_dir_all(&dir)?;
+    let staging = format!("{dir}/{:?}.tmp", thread::current().id());
+    fs::write(&staging, yaml)?;
+    fs::rename(&staging, format!("{dir}/config.yaml"))?;
     Ok(root)
 }

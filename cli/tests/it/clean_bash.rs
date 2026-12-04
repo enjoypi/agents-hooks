@@ -64,6 +64,7 @@ fn outer(shell: &str, dir: &str, command: &str) -> Outcome<Finished> {
         ])
         .current_dir(dir)
         .env("PWD", dir)
+        .env("XDG_CONFIG_HOME", xdg("clean-shipped", SHIPPED_YAML)?)
         .output()?;
     Ok((done.status.code(), String::from_utf8(done.stdout)?))
 }
