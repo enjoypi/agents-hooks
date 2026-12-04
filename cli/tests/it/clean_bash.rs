@@ -106,3 +106,21 @@ fn stdout(command: &str) -> Outcome<String> {
     let out = clean(&[command], "leak")?;
     Ok(String::from_utf8(out.stdout)?)
 }
+
+#[test]
+fn version_env_prints_version() {
+    let absent = format!("{}/clean-absent", env!("CARGO_TARGET_TMPDIR"));
+    let out = spawn(
+        Command::new(env!("CARGO_BIN_EXE_clean-bash"))
+            .env("CLEAN_BASH_VERSION", "")
+            .env("XDG_CONFIG_HOME", absent),
+        "",
+    )
+    .unwrap();
+    assert!(out.status.success(), "exit code");
+    assert_eq!(
+        String::from_utf8(out.stdout).unwrap(),
+        format!("clean-bash {}\n", env!("CARGO_PKG_VERSION")),
+        "version"
+    );
+}

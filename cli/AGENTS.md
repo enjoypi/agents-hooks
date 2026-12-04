@@ -32,6 +32,7 @@
 ## clean-bash
 
 - 不初始化日志：exec 后它的 stderr 即命令的 stderr
+- 版本号由环境变量 `CLEAN_BASH_VERSION` 触发，先于参数解析与配置加载：配置损坏时也要能查版本，变量名是“默认值从配置读取”的例外；它不在 `env.allow` 中，不会传给命令
 - clean-bash 不用 clap、没有任何选项，改写命令无需 `--`；`shell.args` 以 `--` 结尾，否则 `-` 开头的命令被 bash 当作选项
 - clean-bash 的测试（含经外层 shell 间接调用）须设 `XDG_CONFIG_HOME` 指向 `support::xdg` 写好的目录：本机有真实配置会掩盖问题，CI 上没有；`support::xdg` 先写临时文件再 rename，并行用例同时写不会读到半截；本地用 `XDG_CONFIG_HOME=/tmp/empty-xdg bun scripts/check.ts` 模拟
 - stdin 置空：Claude Code 见命令含 `<` 即不加 `< /dev/null`，继承的 socket 永不 EOF，不带路径的 `rg` 等永久挂起；改写命令已不含 `<`，置空仍防命令自身含 `<` 的情形；接入新客户端时先确认其 shell 工具不向命令写 stdin，否则数据会被静默丢弃

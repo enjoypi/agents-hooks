@@ -8,6 +8,7 @@ mod log;
 mod shell;
 mod xdg;
 
+use std::env;
 use std::ffi::OsString;
 use std::io::{self, Read, Write};
 use std::process::ExitCode;
@@ -15,7 +16,7 @@ use std::process::ExitCode;
 use clap::{Error, Parser as _};
 use hook::client::{antigravity, claude, codex};
 
-use crate::args::{Action, CLEAN, GuardArgs};
+use crate::args::{Action, CLEAN, CLEAN_VERSION_ENV, GuardArgs};
 use crate::guard::{Invocation, Streams};
 
 const USAGE: u8 = 2;
@@ -27,6 +28,10 @@ fn clap_code(err: &Error) -> u8 {
 
 #[must_use = "exit code"]
 pub fn clean_bash(args: Vec<OsString>) -> ExitCode {
+    if env::var_os(CLEAN_VERSION_ENV).is_some() {
+        let version = env!("CARGO_PKG_VERSION");
+        return emit(0, &writeln!(io::stdout().lock(), "{CLEAN} {version}"));
+    }
     let collected: Result<Vec<String>, OsString> = args
         .into_iter()
         .skip(1)

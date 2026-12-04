@@ -4,6 +4,8 @@ use clap::{Parser, Subcommand};
 
 pub(crate) const CLEAN: &str = "clean-bash";
 
+pub(crate) const CLEAN_VERSION_ENV: &str = "CLEAN_BASH_VERSION";
+
 pub(crate) const GUARD: &str = "guard-bash";
 
 #[derive(Subcommand)]
