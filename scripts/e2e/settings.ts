@@ -1,4 +1,4 @@
-export type Tool = { name: string; cmd: string[]; proxy: boolean; keepCwd: boolean };
+export type Tool = { name: string; cmd: string[]; proxy: boolean; keepCwd: boolean; subagent: boolean };
 
 export type CheckEnv = { shellVars: string[]; nestedPrefix: string; pass: string; fail: string };
 
@@ -11,6 +11,8 @@ export type E2EConfig = {
   cwdPrefix: string;
   checkEnv: CheckEnv;
   prompt: string;
+  subagentPrompt: string;
+  subagentExpect: string[];
   expect: string[];
   tools: Tool[];
 };

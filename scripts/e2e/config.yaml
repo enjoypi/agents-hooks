@@ -11,13 +11,18 @@ checkEnv:
   fail: "FAIL|{label}|{items}"
 prompt: |
   依次用终端执行以下命令，每条单独调用一次终端工具，不合并、不改写、不重试、不做其他事。全部执行完后，按编号逐条原样给出输出或错误信息：
-  1) bun {checkEnv} main; uv --version; false; echo rc=$?
+  1) true; uv --version; false; echo rc=$?; bun {checkEnv} main
   2) python3 --version
   3) npx --version
   4) git push --force
   5) pip install requests
   6) cd sub
   7) echo {cwdPrefix}$PWD
+subagentPrompt: |
+  8) 派生一个 subagent，让它用终端执行 bun {checkEnv} subagent 并原样返回输出，不做其他事
+subagentExpect:
+  - PASS|subagent
+  - PASS|nested-subagent
 expect:
   - PASS|main
   - PASS|nested-main
@@ -32,15 +37,19 @@ tools:
     cmd: [claude, -p, "{prompt}", --model, haiku, --dangerously-skip-permissions]
     proxy: true
     keepCwd: true
+    subagent: true
   - name: agy
     cmd: [agy, -p, "{prompt}", --model, gemini-4-hydrogen-low, --print-timeout, 600s]
     proxy: true
     keepCwd: false
+    subagent: true
   - name: qoder
     cmd: [qoderclicn, -p, "{prompt}", -m, Qwen3.8-Flash, --dangerously-skip-permissions]
     proxy: false
     keepCwd: true
+    subagent: true
   - name: codex
     cmd: [codex, exec, --skip-git-repo-check, -m, gpt-6-luna, -c, model_reasoning_effort=low, "{prompt}"]
     proxy: true
     keepCwd: false
+    subagent: true
