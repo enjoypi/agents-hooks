@@ -26,10 +26,8 @@ subagentExpect:
 expect:
   - PASS|main
   - PASS|nested-main
-  - 禁止直接执行 python/python3
-  - 禁止 npm/pnpm/npx/yarn
+  - 禁止以下命令，改用箭头后的
   - 禁止 git push --force
-  - 禁止 pip/pip3
   - uv 0.
   - rc=1
 tools:

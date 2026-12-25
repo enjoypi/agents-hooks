@@ -1,6 +1,6 @@
 use crate::support::{Outcome, bash, json, shipped_guard};
 
-static ALLOWED: [&str; 19] = [
+static ALLOWED: [&str; 35] = [
     "rm -rf ~/tmp/x",
     "rm -rf /tmp/x",
     "rm x",
@@ -20,9 +20,25 @@ static ALLOWED: [&str; 19] = [
     "git push --force-with-lease origin main",
     "git push --force-with-lease --force-if-includes origin main",
     "git commit -m \"docs: 说明 git push --force\"",
+    "/usr/bin/git push origin main",
+    "/usr/bin/git push --force-with-lease",
+    "bash -c \"git push --force-with-lease\"",
+    "git push --force-with-lease;ls",
+    "git push origin main;ls -f",
+    ".git/hooks/pre-push -f",
+    "ls /usr/bin/git /bin/rm",
+    "rg 'git push --force'",
+    "/bin/rm -rf /tmp/a",
+    "bash -c \"/bin/rm -rf /tmp/a\"",
+    "rm -rf /tmp/a;ls",
+    "rg '(npm|pnpm)'",
+    "rg '(perl|ruby)' src",
+    "git commit -m \"docs(npm): x\"",
+    "python-config --help",
+    "find . -name a",
 ];
 
-static DENIED: [&[&str]; 6] = [
+static DENIED: [&[&str]; 3] = [
     &[
         "rm -rf /",
         "rm -fr / ",
@@ -36,6 +52,12 @@ static DENIED: [&[&str]; 6] = [
         "rm -rf \"$HOME\"",
         "ls; rm -fr /",
         "bash -c 'rm -rf ~'",
+        "/bin/rm -rf /",
+        "bash -c \"/bin/rm -rf ~\"",
+        "rm -rf /\necho done",
+        "rm -rf $HOME>out",
+        "(rm -rf ~)",
+        "echo `rm -rf /`",
     ],
     &[
         "python x.py",
@@ -44,9 +66,13 @@ static DENIED: [&[&str]; 6] = [
         "echo a\npython x.py",
         "bash -c \"python3 x\"",
         "sh -ec 'python x'",
-    ],
-    &["pip install a", "pip3 install a", "eval \"pip install a\""],
-    &[
+        "python3<<EOF\nprint(1)\nEOF",
+        "python\n",
+        "python;ls",
+        "pip install a",
+        "pip3 install a",
+        "eval \"pip install a\"",
+        "pip3&&ls",
         "npm i",
         "pnpm i",
         "npx tsc",
@@ -54,8 +80,13 @@ static DENIED: [&[&str]; 6] = [
         "cd a && /usr/bin/npm x",
         "echo a\nnpm i",
         "zsh -xc 'npm i'",
+        "npm;ls",
+        "yarn\nls",
+        "perl -e 1",
+        "perl<a.pl",
+        "ruby x.rb",
+        "ruby>out",
     ],
-    &["perl -e 1", "ruby x.rb"],
     &[
         "git push --force origin main",
         "git push -f",
@@ -64,6 +95,17 @@ static DENIED: [&[&str]; 6] = [
         "git -C /tmp/repo push --force",
         "git push --force-with-lease --force origin main",
         "git commit -m x; git push --force",
+        "bash -c \"git push --force\"",
+        "sh -c 'git push -f'",
+        "eval \"git push -f\"",
+        "/usr/bin/git push -f",
+        "/usr/bin/git -C /r push -f",
+        "git push --force;ls",
+        "git push --force&&ls",
+        "git push -f|cat",
+        "git push origin main -f>out",
+        "(git push --force)",
+        "echo `git push -f`",
     ],
 ];
 

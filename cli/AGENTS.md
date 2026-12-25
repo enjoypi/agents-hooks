@@ -8,6 +8,7 @@
 
 - 新增字段同步：`config.rs` 的 `File`、`config.yaml`、`tests/it/config.rs` 用例、README“配置”；测试通过 `SHIPPED_YAML` 改写出变体
 - 已安装配置改动立即作用于下一次命令；改完跑一次 `true` 与 `npx x` 验证，被拒或失效用 Edit/Write 恢复（二者不经钩子）
+- `deny` 三条正则首部相同，须同改：各改各的会漏拦 `bash -c "…"` 与 `/usr/bin/…` 写法
 - `env.allow` 不放 secrets：同用户进程可用 `ps -E` 读进程环境
 - `${...}` 环境变量展开尚未实现，引入首个 secret 时在 `config::load` 实现
 - 两个 bin 共用 lib：`guard-bash`（钩子与 install）、`clean-bash`（干净执行）；配置目录名仍为 `agents-hooks`
