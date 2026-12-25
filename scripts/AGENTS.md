@@ -10,6 +10,7 @@
 ## e2e
 
 - 用 4 个客户端真实调用模型（约 1 分钟、消耗额度），不进 check.ts；参数见 `e2e/config.yaml`，输出存 `workDir/results/`；`-t '^codex '` 只跑单个客户端
+- python、npx、pip 共用一条拒绝原因，断言只能确认其中至少一条被拒；逐条由 `cli/tests/it/deny.rs` 保证
 - 测的是已注册的钩子，即 PATH 中已安装的 `guard-bash` 与 `clean-bash`；改代码后先按 README 安装再跑
 - 模型在 `workDir` 下执行命令，脚本路径用 `import.meta.dir` 拼绝对路径，不相对仓库根
 - 环境检查覆盖命令链尾（脚本放在 `;` 链最后，防链尾逃逸）与 subagent；客户端不支持 subagent 时把其 `subagent` 设为 false
