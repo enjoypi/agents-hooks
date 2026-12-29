@@ -1,5 +1,5 @@
 use std::fs;
-use std::os::unix::fs::{PermissionsExt as _, symlink};
+use std::os::unix::fs::PermissionsExt as _;
 use std::process::Command;
 
 use crate::support::{Outcome, SHIPPED_YAML, bash, binary, json, spawn};
@@ -45,7 +45,10 @@ fn installs_binary_and_keeps_existing_config() {
         text.contains(&format!("已安装：{dir}/guard-bash、{dir}/clean-bash")),
         "{text}"
     );
-    assert!(text.contains(&format!("配置：{config}")), "{text}");
+    assert!(
+        text.contains(&format!("自定义配置（可选）：{config}")),
+        "{text}"
+    );
     assert!(
         text.contains("注册命令：guard-bash <claude|codex|antigravity>"),
         "{text}"
@@ -57,17 +60,14 @@ fn installs_binary_and_keeps_existing_config() {
             .mode();
         assert_eq!(mode & 0o111, 0o111, "{name} executable");
     }
-    assert_eq!(
-        fs::read_to_string(&config).unwrap(),
-        SHIPPED_YAML,
-        "default config"
-    );
+    assert!(fs::metadata(&xdg).is_err(), "no config written");
     assert_eq!(
         rewritten(&dir, &xdg).unwrap(),
         "command 'clean-bash' 'ls'",
         "relative program"
     );
     let quiet = SHIPPED_YAML.replace("log_level: warn", "log_level: off");
+    fs::create_dir_all(format!("{xdg}/agents-hooks")).unwrap();
     fs::write(&config, &quiet).unwrap();
     assert_eq!(
         install(&[&dir], &envs).unwrap().0,
@@ -93,25 +93,8 @@ fn installs_to_xdg_by_default() {
         "bin"
     );
     assert!(
-        fs::metadata(format!("{home}/.config/agents-hooks/config.yaml")).is_ok(),
-        "config"
-    );
-}
-
-#[test]
-fn keeps_dangling_config_link() {
-    let one: i32 = 1;
-    let root = fresh("dangling").unwrap();
-    let settings = format!("{root}/xdg/agents-hooks");
-    fs::create_dir_all(&settings).unwrap();
-    let link = format!("{settings}/config.yaml");
-    symlink("/nonexistent/dir/x.yaml", &link).unwrap();
-    let xdg = format!("{root}/xdg");
-    let done = install(&[&format!("{root}/bin")], &[("XDG_CONFIG_HOME", &xdg)]).unwrap();
-    assert_eq!(done.0, Some(one), "{}", done.1);
-    assert!(
-        fs::symlink_metadata(&link).unwrap().is_symlink(),
-        "link kept"
+        fs::metadata(format!("{home}/.config")).is_err(),
+        "no config written"
     );
 }
 
@@ -122,8 +105,11 @@ fn missing_clean_bash_fails() {
     let lone = format!("{root}/lone");
     fs::create_dir_all(&lone).unwrap();
     let exe = format!("{lone}/guard-bash");
-    let copied = fs::copy(env!("CARGO_BIN_EXE_guard-bash"), &exe).unwrap();
-    assert!(copied > 0, "copied");
+    let copied = Command::new("cp")
+        .args([env!("CARGO_BIN_EXE_guard-bash"), &exe])
+        .status()
+        .unwrap();
+    assert!(copied.success(), "copied");
     let xdg = format!("{root}/xdg");
     let out = spawn(
         Command::new(&exe)
@@ -139,20 +125,6 @@ fn missing_clean_bash_fails() {
             .contains("clean-bash"),
         "names missing file"
     );
-}
-
-#[test]
-fn read_only_config_dir_fails() {
-    let one: i32 = 1;
-    let root = fresh("config-locked").unwrap();
-    let xdg = format!("{root}/xdg");
-    let settings = format!("{xdg}/agents-hooks");
-    fs::create_dir_all(&settings).unwrap();
-    fs::set_permissions(&settings, fs::Permissions::from_mode(0o555)).unwrap();
-    let done = install(&[&format!("{root}/bin")], &[("XDG_CONFIG_HOME", &xdg)]).unwrap();
-    fs::set_permissions(&settings, fs::Permissions::from_mode(0o755)).unwrap();
-    assert_eq!(done.0, Some(one), "{}", done.1);
-    assert!(done.1.contains("config.yaml"), "{}", done.1);
 }
 
 #[test]

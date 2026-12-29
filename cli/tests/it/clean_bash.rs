@@ -35,9 +35,12 @@ fn failures_exit_one() {
     let one = Some(code_one);
     let yaml = SHIPPED_YAML.replace("program: bash", "program: /nonexistent/bash");
     let no_shell = xdg("clean-no-shell", &yaml).unwrap();
+    let broken = xdg("clean-broken", "oops").unwrap();
     let absent = format!("{}/clean-absent", env!("CARGO_TARGET_TMPDIR"));
+    let zero: i32 = 0;
     let code = |dir: &str| clean_with(dir, &["ls"], "").unwrap().status.code();
-    assert_eq!(code(&absent), one, "config");
+    assert_eq!(code(&absent), Some(zero), "embedded config");
+    assert_eq!(code(&broken), one, "config");
     assert_eq!(code(&no_shell), one, "exec");
     assert_eq!(clean(&[" "], "").unwrap().status.code(), one, "empty");
 }

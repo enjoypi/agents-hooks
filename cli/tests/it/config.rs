@@ -17,11 +17,12 @@ fn bad_pattern_denies() {
 #[test]
 fn default_config_follows_xdg() {
     let home = format!("{}/xdg-home", env!("CARGO_TARGET_TMPDIR"));
-    fs::create_dir_all(&home).unwrap();
-    let missing = format!("{home}/.config/agents-hooks/config.yaml");
+    let path = format!("{home}/.config/agents-hooks/config.yaml");
+    fs::create_dir_all(format!("{home}/.config/agents-hooks")).unwrap();
+    fs::write(&path, "oops").unwrap();
     let relative = [("HOME", home.as_str()), ("XDG_CONFIG_HOME", "rel")];
     for (envs, needle) in [
-        (&relative[..], missing.as_str()),
+        (&relative[..], path.as_str()),
         (&[("HOME", ""), ("XDG_CONFIG_HOME", "")][..], "HOME"),
     ] {
         let out = binary(&["claude"], &bash("ls"), envs).unwrap();
@@ -29,6 +30,20 @@ fn default_config_follows_xdg() {
         assert!(out.status.success(), "{needle}");
         assert!(text.contains("\"permissionDecision\":\"deny\""), "{text}");
         assert!(text.contains(needle), "{text}");
+    }
+}
+
+#[test]
+fn default_config_is_embedded() {
+    let absent = format!("{}/config-absent", env!("CARGO_TARGET_TMPDIR"));
+    let envs = [("XDG_CONFIG_HOME", absent.as_str())];
+    for (command, decision) in [("ls", "allow"), ("npx x", "deny")] {
+        let out = binary(&["claude"], &bash(command), &envs).unwrap();
+        let text = String::from_utf8(out.stdout).unwrap();
+        assert!(
+            text.contains(&format!("\"permissionDecision\":\"{decision}\"")),
+            "{text}"
+        );
     }
 }
 

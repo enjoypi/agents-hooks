@@ -9,6 +9,7 @@
 - 新增字段同步：`config.rs` 的 `File`、`config.yaml`、`tests/it/config.rs` 用例、README“配置”；测试通过 `SHIPPED_YAML` 改写出变体
 - 已安装配置改动立即作用于下一次命令；改完跑一次 `true` 与 `npx x` 验证，被拒或失效用 Edit/Write 恢复（二者不经钩子）
 - `deny` 三条正则首部相同，须同改：各改各的会漏拦 `bash -c "…"` 与 `/usr/bin/…` 写法；slimind 仓库的 `cli/config.yaml` 有同源规则（另禁 grep、find），正则改动须同步过去；前缀词不加 `xargs`（slimind 须放行 `ls | xargs grep`），`command` 后的选项排除含 `v`、`V` 的（放行 `command -v npm`）
+- 默认配置由 `config.rs` 用 `include_str!` 内嵌，仅在默认路径的文件不存在时使用；其他读取错误、`--config` 指定的文件不存在一律报错，避免静默丢掉用户的规则
 - 配置报错只取 `without_snippet()`：默认带出错行附近原文，会把密钥送进模型上下文
 - `env.allow` 不放 secrets：同用户进程可用 `ps -E` 读进程环境
 - `${...}` 环境变量展开尚未实现，引入首个 secret 时在 `config::load` 实现
@@ -43,11 +44,11 @@
 
 ## install
 
-- 默认配置由 `include_str!` 内嵌 `config.yaml`，发布的二进制自带；已有配置一律保留
-- 二进制与默认配置都先写 `*.tmp` 再 rename：配置写到一半会缺规则却能通过自检；原地覆盖正在使用的二进制，macOS 签名缓存会让新进程被杀（137），客户端视为非阻塞错误，命令绕过护栏
+- 不写配置文件；已有配置一律保留
+- 先复制为 `*.tmp` 再 rename：原地覆盖正在使用的二进制，macOS 签名缓存会让新进程被杀（137），客户端视为非阻塞错误，命令绕过护栏
 - 自检在进程内调用 guard，不 spawn 安装后的 guard-bash；另运行一次安装后的 `clean-bash true`，确认 shell 可用
 - 先装 clean-bash 再装 guard-bash：guard-bash 一旦更新即改写为新格式，clean-bash 须已就位
-- 测试只能经子进程调用 `CARGO_BIN_EXE`：in-process 时 `current_exe` 是测试程序本身；须设 `XDG_CONFIG_HOME` 或 `HOME` 到临时目录，否则写入开发者真实配置
+- 测试只能经子进程调用 `CARGO_BIN_EXE`：in-process 时 `current_exe` 是测试程序本身；须设 `XDG_CONFIG_HOME` 或 `HOME` 到临时目录，否则读到开发者真实配置
 - 发布二进制只由 GitHub Actions 构建：本机产物嵌有 `~/.cargo/registry` 绝对路径（含用户名），`strip` 去不掉
 
 ## 测试
@@ -55,6 +56,7 @@
 - 不带 `--config` 的用例只在子进程里跑并设 `HOME`、`XDG_CONFIG_HOME`：in-process 会读开发者真实 `~/.config`，且改进程环境需 unsafe；不用 `env_clear`，否则丢 `LLVM_PROFILE_FILE`、覆盖率漏计
 
 - 临时文件写 `CARGO_TARGET_TMPDIR`
+- 要执行的文件由子进程（`cp`）写入，不在测试进程内写：并行用例 fork 的子进程会短暂继承写句柄，Linux 上执行时偶发 `Text file busy`
 - 子进程须正常退出：被 kill 的进程不写 profraw，覆盖率漏计
 - 若在进程内用 scoped subscriber 捕获日志，须先注册一个常驻占位 `Dispatch`：只有 1 个 dispatcher 时 tracing-core 按当前线程计算 callsite interest，并行测试中无 subscriber 的线程会把 interest 缓存成 never，日志丢失
 - 含被拒命令的测试文件用 Write 写入，shell heredoc 会被钩子拦截

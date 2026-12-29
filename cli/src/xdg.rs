@@ -11,7 +11,7 @@ pub(crate) fn bin_dir() -> Result<PathBuf, String> {
     Ok(home()?.join(".local").join("bin"))
 }
 
-pub(crate) fn config_dir() -> Result<PathBuf, String> {
+fn config_dir() -> Result<PathBuf, String> {
     let base = env::var_os("XDG_CONFIG_HOME")
         .map(PathBuf::from)
         .filter(|path| path.is_absolute());
@@ -22,14 +22,10 @@ pub(crate) fn config_dir() -> Result<PathBuf, String> {
     Ok(root.join(APP))
 }
 
-pub(crate) fn config_file(dir: &Path) -> PathBuf {
-    dir.join(CONFIG_FILE)
-}
-
 pub(crate) fn config_path(explicit: Option<&Path>) -> Result<PathBuf, String> {
     match explicit {
         Some(path) => Ok(path.to_path_buf()),
-        None => Ok(config_file(&config_dir()?)),
+        None => Ok(config_dir()?.join(CONFIG_FILE)),
     }
 }
 

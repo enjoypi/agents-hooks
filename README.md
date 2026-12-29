@@ -13,8 +13,8 @@ curl -fsSL "https://github.com/enjoypi/agents-hooks/releases/latest/download/age
 rm -r "$d"
 ```
 
-- `install [目录]`：把自身与同目录的 `clean-bash` 原子替换安装到 `<目录>`，目录默认 `~/.local/bin`；默认配置路径（见“配置”）没有文件时写入内置默认配置，已有则保留；最后自检一次，失败退出 1
-- 升级：重复上述命令，已有配置不受影响；内置默认的 `deny`、`env.allow` 有更新时不会自动合并，须对照新版本的 `cli/config.yaml` 自行更新
+- `install [目录]`：把自身与同目录的 `clean-bash` 原子替换安装到 `<目录>`，目录默认 `~/.local/bin`；不生成配置文件；最后自检一次，失败退出 1
+- 升级：重复上述命令；未自定义配置时随程序使用新版内置配置，已有配置文件则原样保留并整体覆盖内置配置，须对照新版本的 `cli/config.yaml` 自行更新或删除
 - 安装后按“注册”一节注册到客户端
 
 ## 从源码构建
@@ -33,7 +33,7 @@ cargo +stable build --release --locked
 
 ## 配置
 
-YAML 文件，各项均必填，不允许其他字段。示例见 `cli/config.yaml`。默认路径为 `$XDG_CONFIG_HOME/agents-hooks/config.yaml`；`XDG_CONFIG_HOME` 未设置或非绝对路径时用 `~/.config`。guard-bash 可用 `--config` 指定，clean-bash 始终读默认路径。
+程序内嵌默认配置 [cli/config.yaml](cli/config.yaml)，无需配置文件。要自定义时把它复制到默认路径再修改：文件整体替换内置配置，各项均必填，不允许其他字段；文件存在但读取或解析失败时拒绝全部命令。默认路径为 `$XDG_CONFIG_HOME/agents-hooks/config.yaml`；`XDG_CONFIG_HOME` 未设置或非绝对路径时用 `~/.config`。guard-bash 可用 `--config` 指定，clean-bash 始终读默认路径。
 
 | 项 | 说明 |
 |---|---|
@@ -181,5 +181,5 @@ clean-bash <命令> [cwd 文件]
 | clean-bash 配置错误（含未设置 HOME） | 1 | 原因写 stderr |
 | clean-bash 命令为空、shell 无法启动 | `error_code` | 原因写 stderr |
 | clean-bash 成功启动 shell | 命令自身的退出码 | — |
-| install 成功 | 0 | 安装位置、配置路径与注册命令写 stdout |
+| install 成功 | 0 | 安装位置、自定义配置路径与注册命令写 stdout |
 | install 失败（目录不可写、目标被占用、同目录缺 clean-bash、未设置 HOME、自检未通过） | 1 | stderr 输出原因 |

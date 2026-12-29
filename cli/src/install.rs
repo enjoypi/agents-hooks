@@ -9,17 +9,13 @@ use hook::client::claude;
 use crate::args::{CLEAN, GUARD};
 use crate::emit;
 use crate::guard::{self, Invocation, Streams};
-use crate::xdg::{bin_dir, config_dir, config_file};
+use crate::xdg::{bin_dir, config_path};
 
 const ALLOWED: &str = r#""permissionDecision":"allow""#;
-
-const DEFAULT_CONFIG: &str = include_str!("../config.yaml");
 
 const FAILURE: u8 = 1;
 
 const PROBE: &str = r#"{"tool_name":"Bash","tool_input":{"command":"true"}}"#;
-
-type Fill<'src> = dyn Fn(&Path) -> Result<(), String> + 'src;
 
 struct Placed {
     config: PathBuf,
@@ -27,11 +23,11 @@ struct Placed {
 }
 
 fn copy(source: &Path, target: &Path) -> Result<(), String> {
-    replace(target, &|staging| {
-        fs::copy(source, staging)
-            .map(drop)
-            .map_err(|err| format!("{} -> {}: {err}", source.display(), staging.display()))
-    })
+    let staging = target.with_extension("tmp");
+    fs::copy(source, &staging)
+        .map(drop)
+        .map_err(|err| format!("{} -> {}: {err}", source.display(), staging.display()))?;
+    fs::rename(&staging, target).map_err(|err| describe(target, &err))
 }
 
 fn describe(path: &Path, err: &io::Error) -> String {
@@ -62,7 +58,7 @@ pub(crate) fn install(dir: Option<&Path>, stdout: &mut dyn Write) -> ExitCode {
             let base = placed.dir.display();
             let written = writeln!(
                 stdout,
-                "已安装：{base}/{GUARD}、{base}/{CLEAN}\n配置：{}\n注册命令：{GUARD} <claude|codex|antigravity>",
+                "已安装：{base}/{GUARD}、{base}/{CLEAN}\n自定义配置（可选）：{}\n注册命令：{GUARD} <claude|codex|antigravity>",
                 placed.config.display()
             );
             emit(0, &written)
@@ -76,27 +72,14 @@ fn place(chosen: Option<&Path>) -> Result<Placed, String> {
         Some(path) => path.to_path_buf(),
         None => bin_dir()?,
     };
-    let settings = config_dir()?;
+    let config = config_path(None)?;
     fs::create_dir_all(&dir).map_err(|err| describe(&dir, &err))?;
     let source = exe();
     let clean = dir.join(CLEAN);
     copy(&source.with_file_name(CLEAN), &clean)?;
     copy(&source, &dir.join(GUARD))?;
-    fs::create_dir_all(&settings).map_err(|err| describe(&settings, &err))?;
-    let config = config_file(&settings);
-    if fs::symlink_metadata(&config).is_err() {
-        replace(&config, &|staging| {
-            fs::write(staging, DEFAULT_CONFIG).map_err(|err| describe(&config, &err))
-        })?;
-    }
     if !healthy(&clean) {
         return Err(format!("{}: 自检未通过", config.display()));
     }
     Ok(Placed { config, dir })
-}
-
-fn replace(target: &Path, fill: &Fill<'_>) -> Result<(), String> {
-    let staging = target.with_extension("tmp");
-    fill(&staging)?;
-    fs::rename(&staging, target).map_err(|err| describe(target, &err))
 }

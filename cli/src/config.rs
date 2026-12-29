@@ -1,6 +1,7 @@
 use alloc::collections::BTreeMap;
 use core::fmt::Display;
 use std::fs;
+use std::io::ErrorKind;
 use std::path::Path;
 
 use hook::deny::Rule;
@@ -9,6 +10,8 @@ use serde_saphyr::from_str;
 use tracing_subscriber::filter::LevelFilter;
 
 use crate::xdg::config_path;
+
+const EMBEDDED: &str = include_str!("../config.yaml");
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -92,7 +95,10 @@ fn describe(path: &Path, err: &dyn Display) -> String {
 
 pub(crate) fn load(explicit: Option<&Path>) -> Result<Settings, String> {
     let path = config_path(explicit)?;
-    let text = fs::read_to_string(&path).map_err(|err| describe(&path, &err))?;
+    let text = match fs::read_to_string(&path) {
+        Err(err) if explicit.is_none() && err.kind() == ErrorKind::NotFound => EMBEDDED.to_owned(),
+        read => read.map_err(|err| describe(&path, &err))?,
+    };
     let file: File = from_str(&text).map_err(|err| describe(&path, err.without_snippet()))?;
     let level = file
         .log_level
