@@ -99,6 +99,23 @@ fn installs_to_xdg_by_default() {
 }
 
 #[test]
+fn keeps_dangling_config_link() {
+    let one: i32 = 1;
+    let root = fresh("dangling").unwrap();
+    let settings = format!("{root}/xdg/agents-hooks");
+    fs::create_dir_all(&settings).unwrap();
+    let link = format!("{settings}/config.yaml");
+    symlink("/nonexistent/dir/x.yaml", &link).unwrap();
+    let xdg = format!("{root}/xdg");
+    let done = install(&[&format!("{root}/bin")], &[("XDG_CONFIG_HOME", &xdg)]).unwrap();
+    assert_eq!(done.0, Some(one), "{}", done.1);
+    assert!(
+        fs::symlink_metadata(&link).unwrap().is_symlink(),
+        "link kept"
+    );
+}
+
+#[test]
 fn missing_clean_bash_fails() {
     let one: i32 = 1;
     let root = fresh("alone").unwrap();
@@ -122,6 +139,20 @@ fn missing_clean_bash_fails() {
             .contains("clean-bash"),
         "names missing file"
     );
+}
+
+#[test]
+fn read_only_config_dir_fails() {
+    let one: i32 = 1;
+    let root = fresh("config-locked").unwrap();
+    let xdg = format!("{root}/xdg");
+    let settings = format!("{xdg}/agents-hooks");
+    fs::create_dir_all(&settings).unwrap();
+    fs::set_permissions(&settings, fs::Permissions::from_mode(0o555)).unwrap();
+    let done = install(&[&format!("{root}/bin")], &[("XDG_CONFIG_HOME", &xdg)]).unwrap();
+    fs::set_permissions(&settings, fs::Permissions::from_mode(0o755)).unwrap();
+    assert_eq!(done.0, Some(one), "{}", done.1);
+    assert!(done.1.contains("config.yaml"), "{}", done.1);
 }
 
 #[test]
@@ -172,20 +203,6 @@ fn reports_each_failure() {
         failed,
         "config dir blocked"
     );
-
-    let dangling = format!("{root}/dangling");
-    fs::create_dir_all(format!("{dangling}/agents-hooks")).unwrap();
-    symlink(
-        "/nonexistent/dir/x.yaml",
-        format!("{dangling}/agents-hooks/config.yaml"),
-    )
-    .unwrap();
-    let unwritable = [("XDG_CONFIG_HOME", dangling.as_str())];
-    assert_eq!(
-        install(&[&bin], &unwritable).unwrap().0,
-        failed,
-        "config not writable"
-    );
 }
 
 fn rewritten(dir: &str, xdg: &str) -> Outcome<String> {
@@ -202,4 +219,18 @@ fn rewritten(dir: &str, xdg: &str) -> Outcome<String> {
         .and_then(|item| item.as_str())
         .ok_or("no command")?;
     Ok(command.to_owned())
+}
+
+#[test]
+fn unusable_shell_fails_self_check() {
+    let one: i32 = 1;
+    let root = fresh("no-shell").unwrap();
+    let xdg = format!("{root}/xdg");
+    let settings = format!("{xdg}/agents-hooks");
+    fs::create_dir_all(&settings).unwrap();
+    let yaml = SHIPPED_YAML.replace("program: bash", "program: /nonexistent/bash");
+    fs::write(format!("{settings}/config.yaml"), yaml).unwrap();
+    let done = install(&[&format!("{root}/bin")], &[("XDG_CONFIG_HOME", &xdg)]).unwrap();
+    assert_eq!(done.0, Some(one), "{}", done.1);
+    assert!(done.1.contains("自检未通过"), "{}", done.1);
 }

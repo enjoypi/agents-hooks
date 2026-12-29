@@ -17,10 +17,11 @@ impl Protocol for Antigravity {
         false
     }
 
-    fn parse(&self, mut payload: Value) -> ToolCall {
+    fn parse(&self, mut payload: Value) -> Option<ToolCall> {
         let mut call = take_object(payload.get_mut("toolCall"));
-        let tool = text(call.get("name"));
-        ToolCall::new(tool, take_object(call.get_mut("args")), "CommandLine")
+        let tool = text(call.get("name"))?;
+        let input = take_object(call.get_mut("args"));
+        ToolCall::new(tool, input, ("CommandLine", self.shell_tool()))
     }
 
     fn pass(&self) -> Option<String> {
@@ -52,9 +53,10 @@ impl Protocol for Claude {
         true
     }
 
-    fn parse(&self, mut payload: Value) -> ToolCall {
-        let tool = text(payload.get("tool_name"));
-        ToolCall::new(tool, take_object(payload.get_mut("tool_input")), "command")
+    fn parse(&self, mut payload: Value) -> Option<ToolCall> {
+        let tool = text(payload.get("tool_name"))?;
+        let input = take_object(payload.get_mut("tool_input"));
+        ToolCall::new(tool, input, ("command", self.shell_tool()))
     }
 
     fn pass(&self) -> Option<String> {
@@ -87,7 +89,7 @@ impl Protocol for Codex {
         false
     }
 
-    fn parse(&self, payload: Value) -> ToolCall {
+    fn parse(&self, payload: Value) -> Option<ToolCall> {
         Claude.parse(payload)
     }
 
@@ -107,7 +109,7 @@ impl Protocol for Codex {
 pub trait Protocol: Debug {
     fn deny(&self, reason: &str) -> String;
     fn keep_cwd(&self) -> bool;
-    fn parse(&self, payload: Value) -> ToolCall;
+    fn parse(&self, payload: Value) -> Option<ToolCall>;
     fn pass(&self) -> Option<String>;
     fn rewrite(&self, call: ToolCall, command: &str) -> String;
     fn shell_tool(&self) -> &'static str;
@@ -126,13 +128,16 @@ impl ToolCall {
         &self.command
     }
 
-    fn new(tool: String, input: Map<String, Value>, key: &str) -> Self {
+    fn new(tool: String, input: Map<String, Value>, (key, shell): (&str, &str)) -> Option<Self> {
         let command = text(input.get(key));
-        Self {
-            command,
+        if command.is_none() && tool == shell {
+            return None;
+        }
+        Some(Self {
+            command: command.unwrap_or_default(),
             input,
             tool,
-        }
+        })
     }
 
     #[must_use = "pure function"]
@@ -177,6 +182,6 @@ fn take_object(value: Option<&mut Value>) -> Map<String, Value> {
     }
 }
 
-fn text(value: Option<&Value>) -> String {
-    value.and_then(Value::as_str).unwrap_or_default().to_owned()
+fn text(value: Option<&Value>) -> Option<String> {
+    value.and_then(Value::as_str).map(str::to_owned)
 }

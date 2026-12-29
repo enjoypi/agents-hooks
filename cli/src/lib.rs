@@ -28,7 +28,7 @@ fn clap_code(err: &Error) -> u8 {
 
 #[must_use = "exit code"]
 pub fn clean_bash(args: Vec<OsString>) -> ExitCode {
-    if env::var_os(CLEAN_VERSION_ENV).is_some() {
+    if args.len() < 2 && env::var_os(CLEAN_VERSION_ENV).is_some() {
         let version = env!("CARGO_PKG_VERSION");
         return emit(0, &writeln!(io::stdout().lock(), "{CLEAN} {version}"));
     }

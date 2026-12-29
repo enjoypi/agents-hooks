@@ -93,7 +93,7 @@ fn describe(path: &Path, err: &dyn Display) -> String {
 pub(crate) fn load(explicit: Option<&Path>) -> Result<Settings, String> {
     let path = config_path(explicit)?;
     let text = fs::read_to_string(&path).map_err(|err| describe(&path, &err))?;
-    let file: File = from_str(&text).map_err(|err| describe(&path, &err))?;
+    let file: File = from_str(&text).map_err(|err| describe(&path, err.without_snippet()))?;
     let level = file
         .log_level
         .parse::<LevelFilter>()

@@ -1,6 +1,6 @@
 use crate::support::{Outcome, bash, json, shipped_guard};
 
-static ALLOWED: [&str; 35] = [
+static ALLOWED: [&str; 42] = [
     "rm -rf ~/tmp/x",
     "rm -rf /tmp/x",
     "rm x",
@@ -36,6 +36,13 @@ static ALLOWED: [&str; 35] = [
     "git commit -m \"docs(npm): x\"",
     "python-config --help",
     "find . -name a",
+    "command -v npm",
+    "if ! command -v npx >/dev/null; then ls; fi",
+    "git push origin rel-$(date +%s)",
+    "git push origin main\nls -f",
+    "rm -rf \"$HOME\"/tmp",
+    "rm -rf ${HOME}/tmp",
+    "rm -r build # clean /",
 ];
 
 static DENIED: [&[&str]; 3] = [
@@ -58,6 +65,19 @@ static DENIED: [&[&str]; 3] = [
         "rm -rf $HOME>out",
         "(rm -rf ~)",
         "echo `rm -rf /`",
+        "rm -rf --no-preserve-root /",
+        "rm -Rf /",
+        "rm -r -f /",
+        "rm --recursive --force /",
+        "rm -rfv ~",
+        "rm -rf -- /",
+        "rm -rf \"/\"",
+        "rm -rf \"$HOME/\"",
+        "rm -rf ${HOME}",
+        "rm -rf \"${HOME}\"",
+        "rm -rf build ~",
+        "rm -rf build \\\n ~",
+        "sudo rm -rf /",
     ],
     &[
         "python x.py",
@@ -86,6 +106,18 @@ static DENIED: [&[&str]; 3] = [
         "perl<a.pl",
         "ruby x.rb",
         "ruby>out",
+        "PYTHONPATH=. python x.py",
+        "FOO=\"a b\" npm i",
+        "sudo -E pip install x",
+        "exec python x.py",
+        "command npm i",
+        "if true; then npm i; fi",
+        "for f in a b; do python $f; done",
+        "time npm i",
+        "{ npm i; }",
+        "python3.12 x.py",
+        "bash -l -c 'npm i'",
+        "bash -euo pipefail -c 'npm i'",
     ],
     &[
         "git push --force origin main",
@@ -106,6 +138,14 @@ static DENIED: [&[&str]; 3] = [
         "git push origin main -f>out",
         "(git push --force)",
         "echo `git push -f`",
+        "sudo git push -f",
+        "git push origin +main",
+        "git push origin '+main'",
+        "git push --mirror",
+        "git push origin main \\\n --force",
+        "git push origin main \\\n--force",
+        "git push \"--force\"",
+        "git -C \"/a b\" push --force",
     ],
 ];
 

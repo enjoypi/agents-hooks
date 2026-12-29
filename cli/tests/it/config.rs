@@ -39,6 +39,38 @@ fn denied(args: &[&str], needle: &str) -> Outcome<bool> {
 }
 
 #[test]
+fn errors_hide_config_values() {
+    let secret = "ghp_example";
+    let forced = format!("    GH_TOKEN: {secret}\ndenny:");
+    for (name, yaml) in [
+        ("leak-line.yaml", SHIPPED_YAML.replace("deny:", &forced)),
+        (
+            "leak-type.yaml",
+            SHIPPED_YAML.replace("error_code: 1", &format!("error_code: {secret}")),
+        ),
+        (
+            "leak-map.yaml",
+            SHIPPED_YAML.replace(
+                "  forced:\n    LC_ALL: C.UTF-8\n    LANG: C.UTF-8\n",
+                &format!("  forced: {secret}\n"),
+            ),
+        ),
+        (
+            "leak-level.yaml",
+            SHIPPED_YAML.replace("log_level: warn", &format!("log_level: {secret}")),
+        ),
+    ] {
+        assert!(yaml.contains(secret), "{name}");
+        let path = config(name, &yaml).unwrap();
+        let out = guard(&["--config", &path, "claude"], &bash("ls"))
+            .unwrap()
+            .1;
+        assert!(out.contains("\"permissionDecision\":\"deny\""), "{out}");
+        assert!(!out.contains(secret), "{out}");
+    }
+}
+
+#[test]
 fn invalid_config_denies() {
     for (name, yaml) in [
         ("unknown-field.yaml", format!("{SHIPPED_YAML}extra: 1\n")),

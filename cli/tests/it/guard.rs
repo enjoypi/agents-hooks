@@ -1,4 +1,5 @@
-use std::process::ExitCode;
+use std::io::Write as _;
+use std::process::{Command, ExitCode, Stdio};
 
 use jiff::ZonedDateTime;
 use serde_json::{Value, json as value};
@@ -20,7 +21,16 @@ fn antigravity_passes_other_tools() {
 
 #[test]
 fn bad_input_denies() {
-    for stdin in ["", "{oops", "null"] {
+    for stdin in [
+        "",
+        "{oops",
+        "null",
+        "[]",
+        "{}",
+        r#"{"tool_name":"Bash"}"#,
+        r#"{"tool_name":"Bash","tool_input":"ls"}"#,
+        r#"{"tool_name":"Bash","tool_input":{"command":["ls"]}}"#,
+    ] {
         let out = shipped_guard("claude", stdin).unwrap().1;
         assert!(
             out.contains("\"permissionDecision\":\"deny\""),
@@ -67,6 +77,27 @@ fn clean_bash_sits_beside_guard_bash() {
     );
 }
 
+#[test]
+fn closed_stderr_still_denies() {
+    let mut child = Command::new(env!("CARGO_BIN_EXE_guard-bash"))
+        .args(["--config", SHIPPED, "claude"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    drop(child.stderr.take());
+    child.stdin.take().unwrap().write_all(b"{oops").unwrap();
+    let out = child.wait_with_output().unwrap();
+    assert!(out.status.success(), "exit 0");
+    assert!(
+        String::from_utf8(out.stdout)
+            .unwrap()
+            .contains("\"permissionDecision\":\"deny\""),
+        "denied"
+    );
+}
+
 fn command_of(out: &str) -> Outcome<String> {
     let value = json(out)?;
     let text = value
@@ -98,7 +129,7 @@ fn logs_are_otel_records() {
             "severityNumber": warn,
             "severityText": "WARN",
             "body": "guard hook 失败，按拒绝处理",
-            "attributes": {"error": "hook 输入不是合法 JSON：key must be a string at line 1 column 2"},
+            "attributes": {"error": "hook 输入无效：key must be a string at line 1 column 2"},
             "scope": {"name": "cli::guard"}
         }),
         "record"
@@ -114,12 +145,12 @@ fn logs_off_is_silent() {
 }
 
 #[test]
-fn write_failure_exits_one() {
+fn write_failure_blocks() {
     let input = bash("ls");
     let code = run(
         &["--config", SHIPPED, "claude"],
         &mut input.as_bytes(),
         &mut Broken,
     );
-    assert_eq!(code, ExitCode::from(1), "write failure");
+    assert_eq!(code, ExitCode::from(2), "write failure");
 }

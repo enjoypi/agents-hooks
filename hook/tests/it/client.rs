@@ -6,8 +6,9 @@ use crate::support::{Outcome, parsed};
 #[test]
 fn antigravity_outputs() {
     let protocol = antigravity();
-    let call =
-        protocol.parse(json!({"toolCall": {"name": "run_command", "args": {"CommandLine": "ls"}}}));
+    let call = protocol
+        .parse(json!({"toolCall": {"name": "run_command", "args": {"CommandLine": "ls"}}}))
+        .unwrap();
     assert_eq!(
         parsed(&protocol.pass().unwrap()).unwrap(),
         json!({"decision": "allow"}),
@@ -28,15 +29,30 @@ fn antigravity_outputs() {
 #[test]
 fn antigravity_parses_run_command() {
     let protocol = antigravity();
-    let call = protocol.parse(json!({"toolCall": {
-        "name": "run_command",
-        "args": {"CommandLine": "ls", "BypassSandbox": true}
-    }}));
+    let call = protocol
+        .parse(json!({"toolCall": {
+            "name": "run_command",
+            "args": {"CommandLine": "ls", "BypassSandbox": true}
+        }}))
+        .unwrap();
     assert_eq!((call.tool(), call.command()), ("run_command", "ls"), "full");
-    let empty = protocol.parse(json!({}));
-    assert_eq!((empty.tool(), empty.command()), ("", ""), "empty");
-    let bad = protocol.parse(json!({"toolCall": {"args": {"CommandLine": true}}}));
-    assert_eq!(bad.command(), "", "non-string");
+    let other = protocol
+        .parse(json!({"toolCall": {"name": "read_file"}}))
+        .unwrap();
+    assert_eq!(
+        (other.tool(), other.command()),
+        ("read_file", ""),
+        "other tool"
+    );
+    for payload in [
+        json!([]),
+        json!({}),
+        json!({"toolCall": {"args": {"CommandLine": "ls"}}}),
+        json!({"toolCall": {"name": "run_command"}}),
+        json!({"toolCall": {"name": "run_command", "args": {"CommandLine": true}}}),
+    ] {
+        assert!(protocol.parse(payload.clone()).is_none(), "{payload}");
+    }
     assert_eq!(protocol.shell_tool(), "run_command", "shell tool");
     assert!(!protocol.keep_cwd(), "antigravity does not keep cwd");
 }
@@ -58,11 +74,13 @@ fn codex_follows_claude_without_cwd() {
 }
 
 fn family(protocol: &dyn Protocol) -> Outcome<Value> {
-    let call = protocol.parse(bash_call());
-    let empty = protocol.parse(json!({"tool_input": "x"}));
+    let call = protocol.parse(bash_call()).ok_or("bash call")?;
+    let other = protocol
+        .parse(json!({"tool_name": "Read", "tool_input": "x"}))
+        .ok_or("other call")?;
     Ok(json!({
         "parse": [call.tool(), call.command()],
-        "empty": [empty.tool(), empty.command()],
+        "other": [other.tool(), other.command()],
         "shell": protocol.shell_tool(),
         "pass": protocol.pass(),
         "rewrite": parsed(&protocol.rewrite(call, "x"))?,
@@ -73,7 +91,7 @@ fn family(protocol: &dyn Protocol) -> Outcome<Value> {
 fn family_expected() -> Value {
     json!({
         "parse": ["Bash", "ls"],
-        "empty": ["", ""],
+        "other": ["Read", ""],
         "shell": "Bash",
         "pass": null,
         "rewrite": {"hookSpecificOutput": {

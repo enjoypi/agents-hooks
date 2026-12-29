@@ -21,7 +21,7 @@ fn claude_rewrites_with_cwd_file() {
     assert_eq!(
         command,
         "__ce() { command '/r/clean-bash' 'git status' '/t/x y'; \
-         set -- \"$?\"; if [ -s '/t/x y' ]; then . '/t/x y'; command rm -f '/t/x y'; fi; \
+         set -- \"$?\"; if [ ! -L '/t/x y' ] && [ -O '/t/x y' ]; then . '/t/x y'; command rm -f '/t/x y'; fi; \
          unset -f __ce; return \"$1\"; }; __ce",
         "outer"
     );
@@ -42,7 +42,7 @@ fn default_config_is_not_forwarded() {
     let wrapper = Runner::new("/r/clean-bash", "/t/x y".to_owned());
     let protocol = codex();
     let out = decide(
-        protocol.parse(bash("ls")),
+        protocol.parse(bash("ls")).unwrap(),
         Context::new(protocol, &[], &wrapper),
     )
     .unwrap()
@@ -60,7 +60,7 @@ fn empty_command_passes() {
     assert_eq!(
         run(
             antigravity(),
-            json!({"toolCall": {"name": "run_command"}}),
+            json!({"toolCall": {"name": "run_command", "args": {"CommandLine": ""}}}),
             &[]
         )
         .unwrap(),
@@ -92,7 +92,7 @@ fn invalid_pattern_fails() {
     let wrapper = runner();
     let context = Context::new(claude(), &list, &wrapper);
     assert!(
-        decide(claude().parse(bash("ls")), context).is_err(),
+        decide(claude().parse(bash("ls")).unwrap(), context).is_err(),
         "bad regex"
     );
 }
@@ -133,7 +133,7 @@ fn run(protocol: &dyn Protocol, payload: Value, patterns: &[&str]) -> Outcome<Op
     let list = rules(patterns)?;
     let wrapper = runner();
     let out = decide(
-        protocol.parse(payload),
+        protocol.parse(payload).ok_or("invalid payload")?,
         Context::new(protocol, &list, &wrapper),
     )?;
     out.map(|text| parsed(&text)).transpose()

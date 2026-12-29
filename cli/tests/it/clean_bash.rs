@@ -54,8 +54,13 @@ fn hyphen_command_runs_in_bash() {
 fn keeps_user_identity() {
     let out = spawn(
         Command::new(env!("CARGO_BIN_EXE_clean-bash"))
-            .arg("printf %s \"$USER|$LOGNAME\"")
-            .envs([("USER", "u"), ("LOGNAME", "l")])
+            .arg("printf %s \"$USER|$LOGNAME|$SSH_AUTH_SOCK\"")
+            .envs([
+                ("USER", "u"),
+                ("LOGNAME", "l"),
+                ("SSH_AUTH_SOCK", "/s"),
+                ("CLEAN_BASH_VERSION", "1"),
+            ])
             .env(
                 "XDG_CONFIG_HOME",
                 xdg("clean-shipped", SHIPPED_YAML).unwrap(),
@@ -63,7 +68,7 @@ fn keeps_user_identity() {
         "",
     )
     .unwrap();
-    assert_eq!(String::from_utf8(out.stdout).unwrap(), "u|l", "identity");
+    assert_eq!(String::from_utf8(out.stdout).unwrap(), "u|l|/s", "identity");
 }
 
 fn outer(shell: &str, dir: &str, command: &str) -> Outcome<Finished> {

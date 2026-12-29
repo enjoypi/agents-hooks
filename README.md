@@ -14,7 +14,7 @@ rm -r "$d"
 ```
 
 - `install [目录]`：把自身与同目录的 `clean-bash` 原子替换安装到 `<目录>`，目录默认 `~/.local/bin`；默认配置路径（见“配置”）没有文件时写入内置默认配置，已有则保留；最后自检一次，失败退出 1
-- 升级：重复上述命令，已有配置不受影响；内置默认的 `deny` 有更新时不会自动合并，须对照新版本的 `cli/config.yaml` 自行更新
+- 升级：重复上述命令，已有配置不受影响；内置默认的 `deny`、`env.allow` 有更新时不会自动合并，须对照新版本的 `cli/config.yaml` 自行更新
 - 安装后按“注册”一节注册到客户端
 
 ## 从源码构建
@@ -47,11 +47,15 @@ YAML 文件，各项均必填，不允许其他字段。示例见 `cli/config.ya
 
 ## 注册
 
-在各客户端的配置文件中加入 PreToolUse 钩子；文件已有其他内容时只合并 `hooks` 部分。
+在各客户端的配置文件中加入 PreToolUse 钩子；文件已有其他内容时只合并 `hooks` 部分。注册后：
+
+- 未命中 `deny` 的 shell 命令自动放行，跳过客户端的授权提示（Claude Code 的 plan 模式除外）
+- 客户端按改写后的命令匹配权限规则，settings 中按原命令写的 Bash allow、ask、deny 不再可靠；要禁止的命令写进 `config.yaml` 的 `deny`
+- 钩子无法启动或超时时，除设置了 `onFailure` 的 Claude Code 外，命令可能不经检查直接执行
 
 ### Claude Code
 
-`~/.claude/settings.json`：
+`~/.claude/settings.json`；`onFailure` 需 v2.1.295 及以上，设置后钩子失败（如 PATH 中找不到程序、超时）会拒绝全部 Bash 命令，从桌面启动客户端时建议 `command` 写绝对路径：
 
 ```json
 {
@@ -63,6 +67,7 @@ YAML 文件，各项均必填，不允许其他字段。示例见 `cli/config.ya
           {
             "type": "command",
             "command": "guard-bash claude",
+            "onFailure": "block",
             "timeout": 10
           }
         ]
@@ -161,7 +166,7 @@ clean-bash <命令> [cwd 文件]
 
 - guard-bash：从 stdin 读取钩子输入，向 stdout 写出决定
 - clean-bash：由 guard-bash 改写后的命令调用，一般不手动执行
-- 帮助：`guard-bash --help`；版本：`guard-bash --version`、`CLEAN_BASH_VERSION=1 clean-bash`（不读配置、不执行命令，退出码见“退出码”）
+- 帮助：`guard-bash --help`；版本：`guard-bash --version`、`CLEAN_BASH_VERSION=1 clean-bash`（仅在不带命令时有效，不读配置，退出码见“退出码”）
 - clean-bash 没有选项，`-` 开头的命令也原样执行；参数不符时退出 2
 - 改写命令中的程序路径按调用时的写法原样转发：guard-bash 以含 `/` 的路径调用时取同目录的 `clean-bash`，否则按 PATH 查找；注册为 `guard-bash <协议>` 时须 `~/.local/bin` 在客户端与会话的 PATH 中；含 `/` 的相对路径在会话 `cd` 后失效，应改用程序名或绝对路径
 
@@ -171,8 +176,8 @@ clean-bash <命令> [cwd 文件]
 |---|---|---|
 | guard-bash 完成（含配置错误、输入非法，均输出拒绝） | 0 | 决定写 stdout |
 | 命令行参数错误 | 2 | 错误写 stderr |
-| guard-bash 输出写出失败 | 1 | — |
-| clean-bash 设置了 CLEAN_BASH_VERSION | 0 | 版本写 stdout |
+| guard-bash 输出写出失败 | 2（客户端按拒绝处理） | 原因写 stderr |
+| clean-bash 不带命令且设置了 CLEAN_BASH_VERSION | 0 | 版本写 stdout |
 | clean-bash 配置错误（含未设置 HOME） | 1 | 原因写 stderr |
 | clean-bash 命令为空、shell 无法启动 | `error_code` | 原因写 stderr |
 | clean-bash 成功启动 shell | 命令自身的退出码 | — |

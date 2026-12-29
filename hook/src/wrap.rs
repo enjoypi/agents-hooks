@@ -22,7 +22,7 @@ impl Runner {
         }
         let file = quote(&self.cwd_file);
         format!(
-            "__ce() {{ {run} {file}; set -- \"$?\"; if [ -s {file} ]; then . {file}; \
+            "__ce() {{ {run} {file}; set -- \"$?\"; if [ ! -L {file} ] && [ -O {file} ]; then . {file}; \
              command rm -f {file}; fi; unset -f __ce; return \"$1\"; }}; __ce"
         )
     }
@@ -34,7 +34,7 @@ pub fn inner_script(command: &str, cwd_file: Option<&str>) -> String {
         || command.to_owned(),
         |file| {
             let trap = format!(
-                "[ \"$PWD\" = \"$__ce0\" ] || printf {} \"$PWD\" >|{}",
+                "[ \"$PWD\" = \"$__ce0\" ] || {{ printf {} \"$PWD\" >|{}; }} 2>/dev/null || :",
                 quote("builtin cd ${ZSH_VERSION:+-q} -- %q\n"),
                 quote(file)
             );

@@ -1,7 +1,7 @@
 use core::hash::{BuildHasher as _, Hasher as _};
 use std::env;
 use std::hash::RandomState;
-use std::io::{Read, Write};
+use std::io::{self, Read, Write};
 use std::path::Path;
 use std::process::ExitCode;
 
@@ -16,9 +16,11 @@ use crate::args::CLEAN;
 use crate::config::{self, Settings};
 use crate::{emit, log};
 
+const BLOCKED: u8 = 2;
+
 const FAILED: &str = "guard hook 失败，按拒绝处理";
 
-const INVALID: &str = "hook 输入不是合法 JSON";
+const INVALID: &str = "hook 输入无效";
 
 #[derive(Clone, Copy)]
 pub(crate) struct Invocation<'arg> {
@@ -68,10 +70,8 @@ fn evaluate(
     input: Result<Vec<u8>, String>,
 ) -> Result<Option<String>, String> {
     let payload: Value = from_slice(&input?).map_err(|err| format!("{INVALID}：{err}"))?;
-    if payload.is_null() {
-        return Err(INVALID.to_owned());
-    }
-    decide(protocol.parse(payload), context).map_err(|err| err.to_string())
+    let call = protocol.parse(payload).ok_or(INVALID)?;
+    decide(call, context).map_err(|err| err.to_string())
 }
 
 pub(crate) fn guard(
@@ -89,7 +89,10 @@ pub(crate) fn guard(
         })
     });
     let text = output.unwrap_or_else(|err| Some(protocol.deny(&format!("{FAILED}：{err}"))));
-    emit(0, &text.map_or(Ok(()), |line| writeln!(stdout, "{line}")))
+    match text.map_or(Ok(()), |line| writeln!(stdout, "{line}")) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(err) => emit(BLOCKED, &writeln!(io::stderr().lock(), "{FAILED}：{err}")),
+    }
 }
 
 fn read(stdin: &mut dyn Read) -> Result<Vec<u8>, String> {

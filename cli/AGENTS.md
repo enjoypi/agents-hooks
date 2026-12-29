@@ -8,7 +8,8 @@
 
 - 新增字段同步：`config.rs` 的 `File`、`config.yaml`、`tests/it/config.rs` 用例、README“配置”；测试通过 `SHIPPED_YAML` 改写出变体
 - 已安装配置改动立即作用于下一次命令；改完跑一次 `true` 与 `npx x` 验证，被拒或失效用 Edit/Write 恢复（二者不经钩子）
-- `deny` 三条正则首部相同，须同改：各改各的会漏拦 `bash -c "…"` 与 `/usr/bin/…` 写法；slimind 仓库的 `cli/config.yaml` 有同源规则（另禁 grep、find），正则改动须同步过去
+- `deny` 三条正则首部相同，须同改：各改各的会漏拦 `bash -c "…"` 与 `/usr/bin/…` 写法；slimind 仓库的 `cli/config.yaml` 有同源规则（另禁 grep、find），正则改动须同步过去；前缀词不加 `xargs`（slimind 须放行 `ls | xargs grep`），`command` 后的选项排除含 `v`、`V` 的（放行 `command -v npm`）
+- 配置报错只取 `without_snippet()`：默认带出错行附近原文，会把密钥送进模型上下文
 - `env.allow` 不放 secrets：同用户进程可用 `ps -E` 读进程环境
 - `${...}` 环境变量展开尚未实现，引入首个 secret 时在 `config::load` 实现
 - 两个 bin 共用 lib：`guard-bash`（钩子与 install）、`clean-bash`（干净执行）；配置目录名仍为 `agents-hooks`
@@ -19,21 +20,22 @@
 
 ## 退出码
 
-- guard 除参数错误外一律退出 0，错误转为该协议的拒绝输出：Claude 把 0、2 以外的退出码视为非阻塞错误，命令会绕过护栏；故禁止 panic 路径
+- guard 除参数错误、写输出失败外一律退出 0，错误转为该协议的拒绝输出；写输出失败退出 2 并向 stderr 写原因（Codex 要求退出 2 带原因）：Claude 把 0、2 以外的退出码视为非阻塞错误，命令会绕过护栏；故禁止 panic 路径
 - guard 先读完 stdin 再加载配置：配置出错时提前退出会让写 stdin 的一方收到 EPIPE（CI 上偶发测试失败）
-- 参数错误固定为 2（与 clap 一致）；clean-bash 在配置不可用时固定为 1；二者是“数值常量从配置读取”的例外
-- 写输出失败用 `max` 合成退出码，不引入分支，故不为写失败补分支用例
+- 参数错误固定为 2（与 clap 一致）；clean-bash 在配置不可用时固定为 1；三者（含写输出失败的 2）是“数值常量从配置读取”的例外
+- 其余命令写输出失败用 `max` 合成退出码，不引入分支，故不为写失败补分支用例
 - 改动时同步 README“退出码”
 
 ## 日志
 
 - `log.rs` 输出 OpenTelemetry 日志数据模型的 JSON 行：`timeUnixNano` 为字符串，`time` 为 RFC 9557（进程时区，jiff 读 `TZ` 或 `/etc/localtime`）；字段统一经 `record_debug` 取值，message 作 `body`，其余入 `attributes`
+- 须关闭 `log_internal_errors`：stderr 不可写时它会 `eprintln!` 而 panic，来不及输出拒绝；该方法只在 `event_format` 之前可用
 - 时间只在真正写日志时取，默认 warn 级别下正常路径不触发时区加载
 
 ## clean-bash
 
 - 不初始化日志：exec 后它的 stderr 即命令的 stderr
-- 版本号由环境变量 `CLEAN_BASH_VERSION` 触发，先于参数解析与配置加载：配置损坏时也要能查版本，变量名是“默认值从配置读取”的例外；它不在 `env.allow` 中，不会传给命令
+- 版本号由环境变量 `CLEAN_BASH_VERSION` 触发，仅在不带命令时生效（否则用户 export 后所有命令都不执行却显示成功），先于配置加载：配置损坏时也要能查版本，变量名是“默认值从配置读取”的例外；它不在 `env.allow` 中，不会传给命令
 - clean-bash 不用 clap、没有任何选项，改写命令无需 `--`；`shell.args` 以 `--` 结尾，否则 `-` 开头的命令被 bash 当作选项
 - clean-bash 的测试（含经外层 shell 间接调用）须设 `XDG_CONFIG_HOME` 指向 `support::xdg` 写好的目录：本机有真实配置会掩盖问题，CI 上没有；`support::xdg` 先写临时文件再 rename，并行用例同时写不会读到半截；本地用 `XDG_CONFIG_HOME=/tmp/empty-xdg bun scripts/check.ts` 模拟
 - stdin 置空：Claude Code 见命令含 `<` 即不加 `< /dev/null`，继承的 socket 永不 EOF，不带路径的 `rg` 等永久挂起；改写命令已不含 `<`，置空仍防命令自身含 `<` 的情形；接入新客户端时先确认其 shell 工具不向命令写 stdin，否则数据会被静默丢弃
@@ -42,8 +44,8 @@
 ## install
 
 - 默认配置由 `include_str!` 内嵌 `config.yaml`，发布的二进制自带；已有配置一律保留
-- 先复制为 `*.tmp` 再 rename：原地覆盖正在使用的二进制，macOS 签名缓存会让新进程被杀（137），客户端视为非阻塞错误，命令绕过护栏
-- 自检直接在进程内调用 guard，不 spawn 安装后的二进制
+- 二进制与默认配置都先写 `*.tmp` 再 rename：配置写到一半会缺规则却能通过自检；原地覆盖正在使用的二进制，macOS 签名缓存会让新进程被杀（137），客户端视为非阻塞错误，命令绕过护栏
+- 自检在进程内调用 guard，不 spawn 安装后的 guard-bash；另运行一次安装后的 `clean-bash true`，确认 shell 可用
 - 先装 clean-bash 再装 guard-bash：guard-bash 一旦更新即改写为新格式，clean-bash 须已就位
 - 测试只能经子进程调用 `CARGO_BIN_EXE`：in-process 时 `current_exe` 是测试程序本身；须设 `XDG_CONFIG_HOME` 或 `HOME` 到临时目录，否则写入开发者真实配置
 - 发布二进制只由 GitHub Actions 构建：本机产物嵌有 `~/.cargo/registry` 绝对路径（含用户名），`strip` 去不掉

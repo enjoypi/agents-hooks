@@ -55,6 +55,7 @@ where
 pub(crate) fn dispatch(level: LevelFilter) -> Dispatch {
     Dispatch::new(
         subscriber()
+            .log_internal_errors(false)
             .event_format(Otel)
             .with_max_level(level)
             .with_writer(io::stderr)
