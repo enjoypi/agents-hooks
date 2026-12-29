@@ -4,6 +4,7 @@
 
 - 渠道：作为 AI 编程客户端的钩子运行，每次调用运行一次即结束
 - 客户端：Claude Code、Qoder CLI CN、Codex CLI、Antigravity，各用其钩子协议
+- 平台：macOS 与 Linux，不支持 Windows；现成程序不含 Intel Mac
 - 留痕：记录中不得出现密钥与命令原文
 - 性能：每次调用的额外延迟为毫秒级
 

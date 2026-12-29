@@ -4,7 +4,7 @@ AI 编程客户端的 PreToolUse 钩子：`guard-bash` 拦截危险命令，并�
 
 ## 安装
 
-只需 curl，支持 macOS（arm64、x86_64）与 Linux（x86_64、aarch64）：
+只需 curl，支持 macOS（arm64）与 Linux（x86_64、aarch64）；Intel Mac 须从源码构建；不支持 Windows，可在 WSL 中使用 Linux 版：
 
 ```sh
 d=$(mktemp -d)
@@ -29,7 +29,7 @@ cargo +stable build --release --locked
 
 ## 发布
 
-推送与 workspace 版本一致的 tag（如 `v0.3.0`）即由 GitHub Actions 构建 4 个平台的压缩包（含两个可执行文件）并创建 Release。
+推送与 workspace 版本一致的 tag（如 `v1.0.0`）即由 GitHub Actions 构建 3 个平台的压缩包（含两个可执行文件）并创建 Release。
 
 ## 配置
 

@@ -7,7 +7,7 @@
 ## 配置
 
 - 新增字段同步：`config.rs` 的 `File`、`config.yaml`、`tests/it/config.rs` 用例、README“配置”；测试通过 `SHIPPED_YAML` 改写出变体
-- 已安装配置改动立即作用于下一次命令；改完跑一次 `true` 与 `npx x` 验证，被拒或失效用 Edit/Write 恢复（二者不经钩子）
+- 自定义配置（默认路径的文件）改动立即作用于下一次命令；改完跑一次 `true` 与 `npx x` 验证，被拒或失效用 Edit/Write 恢复（二者不经钩子）
 - `deny` 三条正则首部相同，须同改：各改各的会漏拦 `bash -c "…"` 与 `/usr/bin/…` 写法；slimind 仓库的 `cli/config.yaml` 有同源规则（另禁 grep、find），正则改动须同步过去；前缀词不加 `xargs`（slimind 须放行 `ls | xargs grep`），`command` 后的选项排除含 `v`、`V` 的（放行 `command -v npm`）
 - 默认配置由 `config.rs` 用 `include_str!` 内嵌，仅在默认路径的文件不存在时使用；其他读取错误、`--config` 指定的文件不存在一律报错，避免静默丢掉用户的规则
 - 配置报错只取 `without_snippet()`：默认带出错行附近原文，会把密钥送进模型上下文
@@ -38,7 +38,7 @@
 - 不初始化日志：exec 后它的 stderr 即命令的 stderr
 - 版本号由环境变量 `CLEAN_BASH_VERSION` 触发，仅在不带命令时生效（否则用户 export 后所有命令都不执行却显示成功），先于配置加载：配置损坏时也要能查版本，变量名是“默认值从配置读取”的例外；它不在 `env.allow` 中，不会传给命令
 - clean-bash 不用 clap、没有任何选项，改写命令无需 `--`；`shell.args` 以 `--` 结尾，否则 `-` 开头的命令被 bash 当作选项
-- clean-bash 的测试（含经外层 shell 间接调用）须设 `XDG_CONFIG_HOME` 指向 `support::xdg` 写好的目录：本机有真实配置会掩盖问题，CI 上没有；`support::xdg` 先写临时文件再 rename，并行用例同时写不会读到半截；本地用 `XDG_CONFIG_HOME=/tmp/empty-xdg bun scripts/check.ts` 模拟
+- clean-bash 的测试（含经外层 shell 间接调用）须设 `XDG_CONFIG_HOME` 指向 `support::xdg` 写好的目录：本机的自定义配置会掩盖问题，CI 上没有；`support::xdg` 先写临时文件再 rename，并行用例同时写不会读到半截；本地用 `XDG_CONFIG_HOME=/tmp/empty-xdg bun scripts/check.ts` 模拟
 - stdin 置空：Claude Code 见命令含 `<` 即不加 `< /dev/null`，继承的 socket 永不 EOF，不带路径的 `rg` 等永久挂起；改写命令已不含 `<`，置空仍防命令自身含 `<` 的情形；接入新客户端时先确认其 shell 工具不向命令写 stdin，否则数据会被静默丢弃
 - exec 成功后进程被替换、不写 profraw；exec 失败路径只在子进程里测：std 的 exec 会临时替换进程 `environ`，in-process 调用会让并行测试的 spawn 偶发 EFAULT（Bad address）
 
@@ -54,7 +54,6 @@
 ## 测试
 
 - 不带 `--config` 的用例只在子进程里跑并设 `HOME`、`XDG_CONFIG_HOME`：in-process 会读开发者真实 `~/.config`，且改进程环境需 unsafe；不用 `env_clear`，否则丢 `LLVM_PROFILE_FILE`、覆盖率漏计
-
 - 临时文件写 `CARGO_TARGET_TMPDIR`
 - 要执行的文件由子进程（`cp`）写入，不在测试进程内写：并行用例 fork 的子进程会短暂继承写句柄，Linux 上执行时偶发 `Text file busy`
 - 子进程须正常退出：被 kill 的进程不写 profraw，覆盖率漏计
