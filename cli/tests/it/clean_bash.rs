@@ -108,6 +108,32 @@ fn outer_shells_follow_cd() {
 }
 
 #[test]
+fn passes_variables_by_prefix() {
+    let out = spawn(
+        Command::new(env!("CARGO_BIN_EXE_clean-bash"))
+            .arg("printf %s \"$XDG_RUNTIME_DIR|$XDG_X|${XDGX-unset}|${MY_XDG_X-unset}|${HOMEX-unset}\"")
+            .envs([
+                ("XDG_RUNTIME_DIR", "/r"),
+                ("XDG_X", "x"),
+                ("XDGX", "leak"),
+                ("MY_XDG_X", "leak"),
+                ("HOMEX", "leak"),
+            ])
+            .env(
+                "XDG_CONFIG_HOME",
+                xdg("clean-shipped", SHIPPED_YAML).unwrap(),
+            ),
+        "",
+    )
+    .unwrap();
+    assert_eq!(
+        String::from_utf8(out.stdout).unwrap(),
+        "/r|x|unset|unset|unset",
+        "prefix"
+    );
+}
+
+#[test]
 fn stdin_is_null_and_redirects_work() {
     let dir = format!("{}/stdin", env!("CARGO_TARGET_TMPDIR"));
     fs::create_dir_all(&dir).unwrap();

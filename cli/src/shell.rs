@@ -23,11 +23,7 @@ fn launch(settings: &Settings, command: &str, cwd_file: Option<&str>) -> (u8, St
         .stdin(Stdio::null())
         .env_clear()
         .envs(vars.forced())
-        .envs(
-            vars.allow()
-                .iter()
-                .filter_map(|key| env::var_os(key).map(|value| (key, value))),
-        )
+        .envs(env::vars_os().filter(|pair| vars.allows(&pair.0)))
         .exec();
     (code, format!("{}: {err}", shell.program()))
 }

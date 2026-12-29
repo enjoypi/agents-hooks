@@ -1,6 +1,6 @@
 use crate::support::{Outcome, bash, json, shipped_guard};
 
-static ALLOWED: [&str; 42] = [
+static ALLOWED: [&str; 44] = [
     "rm -rf ~/tmp/x",
     "rm -rf /tmp/x",
     "rm x",
@@ -43,6 +43,8 @@ static ALLOWED: [&str; 42] = [
     "rm -rf \"$HOME\"/tmp",
     "rm -rf ${HOME}/tmp",
     "rm -r build # clean /",
+    "UV_PYTHON=/opt/homebrew/bin/python3.12 uv sync",
+    "env PYTHON=/usr/bin/python3 make",
 ];
 
 static DENIED: [&[&str]; 3] = [

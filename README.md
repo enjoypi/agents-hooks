@@ -41,7 +41,7 @@ cargo +stable build --release --locked
 | cwd_file_prefix | 回传 cwd 的临时文件名前缀 |
 | error_code | clean-bash 失败（命令为空、shell 无法启动）时的退出码 |
 | shell.program、shell.args | 执行命令的 shell 及参数，命令作为最后一个参数；args 以 `--` 结尾，`-` 开头的命令才不被当作选项 |
-| env.allow | 透传给 shell 的环境变量白名单 |
+| env.allow | 透传给 shell 的环境变量白名单，区分大小写；以 `*` 结尾的项按前缀匹配，如 `XDG_*` |
 | env.forced | 强制注入的环境变量，白名单中的同名变量优先 |
 | deny | 拒绝规则列表，每项含 pattern（正则，按 UTF-8 字符匹配）与 reason；按顺序取首个命中 |
 

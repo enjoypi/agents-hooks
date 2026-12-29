@@ -23,9 +23,10 @@ const parse = async <T>(path: string) => Bun.YAML.parse(await Bun.file(path).tex
 
 export const config = await parse<E2EConfig>(`${import.meta.dir}/config.yaml`);
 
-export async function allowedVars(): Promise<Set<string>> {
+export async function allowedVars(): Promise<(name: string) => boolean> {
   const hook = await parse<HookConfig>(`${import.meta.dir}/${config.hookConfig}`);
-  return new Set([...hook.env.allow, ...Object.keys(hook.env.forced), ...config.checkEnv.shellVars]);
+  const items = [...hook.env.allow, ...Object.keys(hook.env.forced), ...config.checkEnv.shellVars];
+  return (name) => items.some((item) => (item.endsWith("*") ? name.startsWith(item.slice(0, -1)) : name === item));
 }
 
 export const fill = (template: string, values: Record<string, string>) =>

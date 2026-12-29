@@ -1,5 +1,6 @@
 use alloc::collections::BTreeMap;
 use core::fmt::Display;
+use std::ffi::OsStr;
 use std::fs;
 use std::io::ErrorKind;
 use std::path::Path;
@@ -21,8 +22,13 @@ pub(crate) struct Env {
 }
 
 impl Env {
-    pub(crate) fn allow(&self) -> &[String] {
-        &self.allow
+    pub(crate) fn allows(&self, name: &OsStr) -> bool {
+        self.allow.iter().any(|item| {
+            item.strip_suffix('*').map_or_else(
+                || name == item.as_str(),
+                |prefix| name.as_encoded_bytes().starts_with(prefix.as_bytes()),
+            )
+        })
     }
 
     pub(crate) const fn forced(&self) -> &BTreeMap<String, String> {

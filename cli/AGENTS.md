@@ -8,10 +8,11 @@
 
 - 新增字段同步：`config.rs` 的 `File`、`config.yaml`、`tests/it/config.rs` 用例、README“配置”；测试通过 `SHIPPED_YAML` 改写出变体
 - 自定义配置（默认路径的文件）改动立即作用于下一次命令；改完跑一次 `true` 与 `npx x` 验证，被拒或失效用 Edit/Write 恢复（二者不经钩子）
-- `deny` 三条正则首部相同，须同改：各改各的会漏拦 `bash -c "…"` 与 `/usr/bin/…` 写法；slimind 仓库的 `cli/config.yaml` 有同源规则（另禁 grep、find），正则改动须同步过去；前缀词不加 `xargs`（slimind 须放行 `ls | xargs grep`），`command` 后的选项排除含 `v`、`V` 的（放行 `command -v npm`）
+- `deny` 三条正则首部相同，须同改：各改各的会漏拦 `bash -c "…"` 与 `/usr/bin/…` 写法；slimind 仓库的 `cli/config.yaml` 有同源规则（另禁 grep、find），正则改动须同步过去；前缀词不加 `xargs`（slimind 须放行 `ls | xargs grep`），`command` 后的选项排除含 `v`、`V` 的（放行 `command -v npm`），路径部分排除 `=`（放行 `PYTHON=/usr/bin/python3 make`）
 - 默认配置由 `config.rs` 用 `include_str!` 内嵌，仅在默认路径的文件不存在时使用；其他读取错误、`--config` 指定的文件不存在一律报错，避免静默丢掉用户的规则
 - 配置报错只取 `without_snippet()`：默认带出错行附近原文，会把密钥送进模型上下文
 - `env.allow` 不放 secrets：同用户进程可用 `ps -E` 读进程环境
+- `env.allow` 的前缀匹配规则在 `config.rs` 的 `Env::allows` 与 `scripts/e2e/settings.ts` 的 `allowedVars` 各有一份，须同改
 - `${...}` 环境变量展开尚未实现，引入首个 secret 时在 `config::load` 实现
 - 两个 bin 共用 lib：`guard-bash`（钩子与 install）、`clean-bash`（干净执行）；配置目录名仍为 `agents-hooks`
 - 路径一律原样转发：改写命令的程序路径取 guard-bash 的 argv[0] 同目录的 `clean-bash`（不含 `/` 时只写名字）；clean-bash 不收 `--config`，始终按 XDG 解析；不 canonicalize，否则经 PATH 注册时改写命令会变成绝对路径

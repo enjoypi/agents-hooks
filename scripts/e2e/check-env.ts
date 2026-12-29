@@ -4,7 +4,7 @@ const { nestedPrefix, pass, fail } = config.checkEnv;
 const label = process.argv[2] ?? "";
 const allowed = await allowedVars();
 const leaks = Object.keys(process.env)
-  .filter((name) => !allowed.has(name))
+  .filter((name) => !allowed(name))
   .sort();
 console.log(leaks.length === 0 ? fill(pass, { label }) : fill(fail, { label, items: leaks.join(",") }));
 const own = leaks.length === 0 ? 0 : 1;
